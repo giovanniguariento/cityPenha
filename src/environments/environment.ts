@@ -3,4 +3,5 @@ export const environment = {
   apiUrl: 'http://api.local/api/',
   assetVersion: '',
   siteUrl: 'https://citypenhadigital.com.br',
+  useAuthEmulator: false,
 };

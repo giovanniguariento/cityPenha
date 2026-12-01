@@ -46,4 +46,11 @@ Thumbs.db
 *-debug.log
 .runtimeconfig.json
 
+# Playwright E2E
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/e2e/.run/
+
 .vscode

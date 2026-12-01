@@ -59,7 +59,9 @@
             ],
             "allowedCommonJsDependencies": [
               "isomorphic-dompurify",
-              "jsdom"
+              "jsdom",
+              "jsqr",
+              "qrcode"
             ],
             "externalDependencies": [
               "jsdom"
@@ -107,6 +109,17 @@
                   "with": "src/environments/environment.development.ts"
                 }
               ]
+            },
+            "e2e": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.e2e.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -119,6 +132,9 @@
             },
             "development": {
               "buildTarget": "citypenha:build:development"
+            },
+            "e2e": {
+              "buildTarget": "citypenha:build:e2e"
             }
           },
           "defaultConfiguration": "development"
@@ -144,7 +160,8 @@
             "styles": [
               "node_modules/driver.js/dist/driver.css",
               "src/styles.scss"
-            ]
+            ],
+            "karmaConfig": "karma.conf.js"
           }
         }
       }
