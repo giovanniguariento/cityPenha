@@ -1,0 +1,154 @@
+.qr-scan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: min(100dvh, 720px);
+  width: min(100vw, 480px);
+  max-width: 100%;
+  padding: 1.25rem 1rem 2rem;
+  background: #0a0a0a;
+  color: #fff;
+  box-sizing: border-box;
+}
+
+.qr-scan__close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.qr-scan__title {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.qr-scan__viewport {
+  position: relative;
+  width: min(78vw, 280px);
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #111;
+}
+
+.qr-scan__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qr-scan__canvas {
+  display: none;
+}
+
+.qr-scan__frame {
+  position: absolute;
+  inset: 10%;
+  pointer-events: none;
+}
+
+.qr-scan__corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #fff;
+}
+
+.qr-scan__corner--tl {
+  top: 0;
+  left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.qr-scan__corner--tr {
+  top: 0;
+  right: 0;
+  border-left: 0;
+  border-bottom: 0;
+}
+
+.qr-scan__corner--bl {
+  bottom: 0;
+  left: 0;
+  border-right: 0;
+  border-top: 0;
+}
+
+.qr-scan__corner--br {
+  bottom: 0;
+  right: 0;
+  border-left: 0;
+  border-top: 0;
+}
+
+.qr-scan__line {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  height: 2px;
+  background: #e11d48;
+  box-shadow: 0 0 10px rgba(225, 29, 72, 0.8);
+  animation: qr-scan-line 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes qr-scan-line {
+  from {
+    top: 6%;
+  }
+  to {
+    top: calc(94% - 2px);
+  }
+}
+
+.qr-scan__message,
+.qr-scan__hint {
+  margin: 0;
+  max-width: 18rem;
+  text-align: center;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.qr-scan__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 10.5rem;
+  padding: 0.85rem 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+
+  &:disabled,
+  &--muted {
+    background: rgba(255, 255, 255, 0.28);
+    cursor: not-allowed;
+  }
+}
+
+.qr-scan__btn-icon {
+  display: inline-flex;
+}

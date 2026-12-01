@@ -110,6 +110,10 @@ export const routes: Routes = [
     loadComponent: () => import('./modules/missions/missions.page').then(m => m.MissionsPage),
   },
   {
+    path: 'qr/:code',
+    loadComponent: () => import('./modules/qr/qr-redeem.page').then((m) => m.QrRedeemPage),
+  },
+  {
     path: 'politica-de-privacidade',
     loadComponent: () =>
       import('./modules/legal/privacy-policy/privacy-policy.page').then((m) => m.PrivacyPolicyPage),

@@ -3,7 +3,7 @@ import { Destroyable } from '../../utils/destroyable';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntil } from 'rxjs';
 import { UserStateService } from '../../../core/state/user-state.service';
-import { FeedbackService } from '../../services/feedback.service';
+import { QrCheckinService } from '../../services/qr-checkin.service';
 
 @Component({
   selector: 'app-nav',
@@ -15,7 +15,7 @@ import { FeedbackService } from '../../services/feedback.service';
 })
 export class NavComponent extends Destroyable {
   private readonly userState = inject(UserStateService);
-  private readonly feedback = inject(FeedbackService);
+  private readonly qrCheckin = inject(QrCheckinService);
   readonly router = inject(Router);
   currentPath = signal<string>(this.router.url);
   photoURL = signal<string | null>(null);
@@ -41,6 +41,6 @@ export class NavComponent extends Destroyable {
   }
 
   onQrCodeClick(): void {
-    this.feedback.showComingSoon();
+    void this.qrCheckin.openScanner();
   }
 }

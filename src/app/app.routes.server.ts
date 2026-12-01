@@ -13,6 +13,8 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'termos-de-uso', renderMode: RenderMode.Server },
   { path: 'sobre-nos', renderMode: RenderMode.Server },
   { path: 'contato', renderMode: RenderMode.Server },
+  // Auth + câmera só no browser.
+  { path: 'qr/:code', renderMode: RenderMode.Client },
   // SSR so RESPONSE_INIT can emit a real HTTP 404 (CSR shell was soft-404ing crawlers).
   { path: '**', renderMode: RenderMode.Server },
 ];

@@ -29,6 +29,7 @@ import {
 } from '../../../shared/utils/write-xp-feedback';
 import { FeedbackService } from '../../../shared/services/feedback.service';
 import { MissionFeedbackService } from '../../../shared/services/mission-feedback.service';
+import { QrCheckinService } from '../../../shared/services/qr-checkin.service';
 import { ExperienceDetail } from '../../../shared/interface/experience.interface';
 import { ExperienceService } from '../services/experience.service';
 import { ExperienceEventMetaComponent } from '../components/experience-event-meta/experience-event-meta.component';
@@ -56,6 +57,7 @@ export class ExperienceDetailPage extends Destroyable {
   private readonly experienceService = inject(ExperienceService);
   private readonly feedback = inject(FeedbackService);
   private readonly missionFeedback = inject(MissionFeedbackService);
+  private readonly qrCheckin = inject(QrCheckinService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly auth = inject(Auth);
@@ -124,7 +126,7 @@ export class ExperienceDetailPage extends Destroyable {
   }
 
   onQrClick(): void {
-    this.feedback.showComingSoon();
+    void this.qrCheckin.openScanner();
   }
 
   onLikeClick(): void {

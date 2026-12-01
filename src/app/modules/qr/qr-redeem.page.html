@@ -1,0 +1,14 @@
+<section class="qr-redeem">
+  <h1>QR Code</h1>
+  <p>{{ message() }}</p>
+
+  @if (status() === 'need_login') {
+  <a routerLink="/login" class="qr-redeem__btn">Entrar</a>
+  } @else if (status() === 'error') {
+  <button type="button" class="qr-redeem__btn" (click)="goHome()">Ir para o início</button>
+  } @else if (status() === 'loading') {
+  <p class="qr-redeem__busy" aria-busy="true">Aguarde…</p>
+  }
+</section>
+
+<app-nav />
