@@ -1,4 +1,5 @@
-import DOMPurify, { type Config } from 'isomorphic-dompurify';
+import type { Config } from 'isomorphic-dompurify';
+import { sanitizeWithPolicy } from './sanitize-html-policy';
 
 /** Allowed tags/attrs for WordPress post HTML rendered in the news page. */
 const WP_HTML_CONFIG: Config = {
@@ -21,9 +22,10 @@ const WP_HTML_CONFIG: Config = {
 
 /**
  * Sanitizes WordPress HTML before Angular TrustHtml / innerHTML binding.
+ * Iframes are limited to https YouTube/Vimeo embeds.
  * Safe for SSR (isomorphic-dompurify).
  */
 export function sanitizeWordpressHtml(html: string): string {
   if (!html) return '';
-  return DOMPurify.sanitize(html, WP_HTML_CONFIG);
+  return sanitizeWithPolicy(html, WP_HTML_CONFIG, { restrictIframeHosts: true });
 }

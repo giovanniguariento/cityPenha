@@ -4,7 +4,7 @@ import { inject, PLATFORM_ID } from '@angular/core';
 import { Router } from '@angular/router';
 import { Auth } from '@angular/fire/auth';
 import { User } from 'firebase/auth';
-import { catchError, EMPTY, from, switchMap, throwError } from 'rxjs';
+import { catchError, EMPTY, finalize, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../shared/services/auth.service';
 import { FeedbackService } from '../../shared/services/feedback.service';
@@ -53,7 +53,10 @@ export const authApiInterceptor: HttpInterceptorFn = (req, next) => {
     revokingSession = true;
     return from(authService.logout()).pipe(
       switchMap(() => redirectToLoginWithFeedback()),
-      catchError(() => redirectToLoginWithFeedback())
+      catchError(() => redirectToLoginWithFeedback()),
+      finalize(() => {
+        revokingSession = false;
+      })
     );
   };
 

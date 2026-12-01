@@ -1,4 +1,5 @@
-import DOMPurify, { type Config } from 'isomorphic-dompurify';
+import type { Config } from 'isomorphic-dompurify';
+import { sanitizeWithPolicy } from './sanitize-html-policy';
 
 /** Strict allowlist for short-post description (aligned with backend sanitize). */
 const DESCRIPTION_HTML_CONFIG: Config = {
@@ -58,37 +59,16 @@ const ARTICLE_HTML_CONFIG: Config = {
  */
 export function sanitizePostDescriptionHtml(html: string): string {
   if (!html) return '';
-  return DOMPurify.sanitize(html, DESCRIPTION_HTML_CONFIG);
-}
-
-const EMBED_HOSTS = new Set([
-  'www.youtube.com',
-  'youtube.com',
-  'www.youtube-nocookie.com',
-  'youtube-nocookie.com',
-  'player.vimeo.com',
-]);
-
-function isSafeEmbedSrc(src: string): boolean {
-  if (!src.startsWith('https://')) return false;
-  try {
-    return EMBED_HOSTS.has(new URL(src).hostname.toLowerCase());
-  } catch {
-    return false;
-  }
+  return sanitizeWithPolicy(html, DESCRIPTION_HTML_CONFIG);
 }
 
 /**
  * Sanitizes TipTap article HTML before POST /post/create (type=article).
+ * Aligned with backend: only https YouTube/Vimeo iframe hosts.
  */
 export function sanitizePostArticleHtml(html: string): string {
   if (!html) return '';
-  const clean = DOMPurify.sanitize(html, ARTICLE_HTML_CONFIG);
-  // Align with backend: only YouTube/Vimeo iframe hosts.
-  return clean.replace(/<iframe\b[^>]*(?:\/>|>[\s\S]*?<\/iframe>)/gi, (tag) => {
-    const src = tag.match(/\ssrc=["']([^"']+)["']/i)?.[1]?.trim() ?? '';
-    return src && isSafeEmbedSrc(src) ? tag : '';
-  });
+  return sanitizeWithPolicy(html, ARTICLE_HTML_CONFIG, { restrictIframeHosts: true });
 }
 
 /** True when TipTap/HTML has no meaningful plain text and no media. */

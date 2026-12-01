@@ -55,22 +55,29 @@ export class HighlightTermPipe implements PipeTransform {
   private readonly sanitizer = inject(DomSanitizer);
 
   transform(text: string | null | undefined, term: string | null | undefined): SafeHtml {
-    const safeText = escapeHtml(text ?? '');
+    const rawText = text ?? '';
     const trimmedTerm = (term ?? '').trim();
     if (trimmedTerm.length < MIN_TERM_LENGTH) {
-      return this.sanitizer.bypassSecurityTrustHtml(safeText);
+      return this.sanitizer.bypassSecurityTrustHtml(escapeHtml(rawText));
     }
 
     const pattern = buildTermPattern(trimmedTerm);
     if (!pattern) {
-      return this.sanitizer.bypassSecurityTrustHtml(safeText);
+      return this.sanitizer.bypassSecurityTrustHtml(escapeHtml(rawText));
     }
 
+    // Match on the raw text and escape each segment separately, so the term can never
+    // match inside (or split) an HTML entity produced by escaping.
     const regex = new RegExp(pattern, 'gi');
-    const highlighted = safeText.replace(
-      regex,
-      (match) => `<mark class="dsearch__mark">${match}</mark>`
-    );
+    let highlighted = '';
+    let lastIndex = 0;
+    for (const match of rawText.matchAll(regex)) {
+      const start = match.index ?? 0;
+      highlighted += escapeHtml(rawText.slice(lastIndex, start));
+      highlighted += `<mark class="dsearch__mark">${escapeHtml(match[0])}</mark>`;
+      lastIndex = start + match[0].length;
+    }
+    highlighted += escapeHtml(rawText.slice(lastIndex));
     return this.sanitizer.bypassSecurityTrustHtml(highlighted);
   }
 }
