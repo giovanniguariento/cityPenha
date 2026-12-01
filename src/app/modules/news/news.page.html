@@ -51,7 +51,10 @@
 </div>
 
 <div class="news-page only-video" *ngIf="news() && news()?.onlyVideo"
-  [class.news-page--floating-nav]="floatingNavVisible()">
+  [class.news-page--floating-nav]="floatingNavVisible()"
+  [class.only-video--portrait]="mediaOrientation() === 'portrait'"
+  [class.only-video--landscape]="mediaOrientation() === 'landscape'"
+  [style.--media-ar]="mediaAspectRatio() || null">
   <div class="header">
     <button type="button" routerLink="/home">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">

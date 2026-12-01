@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   PLATFORM_ID,
   RESPONSE_INIT,
@@ -17,7 +18,10 @@ import { EMPTY, switchMap, take, takeUntil, tap } from 'rxjs';
 import { PostDetail } from '../../shared/interface/home.interface';
 import { Destroyable } from '../../shared/utils/destroyable';
 import { apiErrorMessage } from '../../shared/utils/api-error-message';
-import { readRewardPoints, shouldShowReadReward } from '../../shared/utils/read-reward';
+import {
+  readXpToastPoints,
+  shouldShowReadXpToastAfterWrite,
+} from '../../shared/utils/write-xp-feedback';
 import { FeedbackService } from '../../shared/services/feedback.service';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
@@ -36,7 +40,9 @@ import { CommentsSectionComponent } from './components/comments/comments-section
 import { LegalFooterComponent } from '../../shared/components/legal-footer/legal-footer.component';
 import { SITE_URL } from '../../shared/constants/site-url';
 import {
+  aspectRatioCss,
   extractPostVideoFromHtml,
+  mediaOrientation as resolveMediaOrientation,
   prepareWatchPageMediaHtml,
 } from '../../shared/utils/extract-post-video';
 import { articleWordCount, hasEnoughContentForAds } from '../../shared/utils/article-word-count';
@@ -80,6 +86,7 @@ import { AdsenseUnitComponent } from '../../shared/components/adsense-unit/adsen
 })
 export class NewsPageComponent extends Destroyable {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly host = inject(ElementRef<HTMLElement>);
   private readonly homeService = inject(HomeService);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -92,6 +99,16 @@ export class NewsPageComponent extends Destroyable {
   /** Raw HTML word count — used for AdSense gate and thin-content noindex. */
   readonly contentWordCount = signal(0);
   readonly showAds = signal(false);
+  /** CSS `aspect-ratio` for the watch-page player (`"W / H"`). */
+  readonly mediaAspectRatio = signal<string | undefined>(undefined);
+  /** Portrait/landscape class driver for the watch-page shell. */
+  readonly mediaOrientation = signal<'portrait' | 'landscape' | undefined>(undefined);
+  private watchVideoEl: HTMLVideoElement | null = null;
+  private readonly onWatchVideoMetadata = (): void => {
+    const video = this.watchVideoEl;
+    if (!video?.videoWidth || !video.videoHeight) return;
+    this.applyMediaAspect(video.videoWidth, video.videoHeight);
+  };
 
   readonly currentUserId = computed(() => this.userState.getUserIdFromStorage());
   /** Coalesces scroll events to at most one DOM update per animation frame. */
@@ -162,6 +179,7 @@ export class NewsPageComponent extends Destroyable {
           this.viewsCount.set(0);
           this.contentWordCount.set(0);
           this.showAds.set(false);
+          this.resetWatchMediaAspect();
         }),
         switchMap((params) =>
           this.homeService.getPost(params['slug']).pipe(
@@ -217,6 +235,12 @@ export class NewsPageComponent extends Destroyable {
           this.savePending.set(false);
           this.firstRenderAt = Date.now();
 
+          if (post.onlyVideo) {
+            this.applyMediaAspect(videoMeta?.width, videoMeta?.height);
+          } else {
+            this.resetWatchMediaAspect();
+          }
+
           const articleUrl = `${SITE_URL}/artigos/${post.categorySlug}/${post.slug}`;
 
           // Always indexable for Search — AdSense is gated separately by word count.
@@ -236,7 +260,12 @@ export class NewsPageComponent extends Destroyable {
           }
 
           if (isPlatformBrowser(this.platformId)) {
-            setTimeout(() => this.updateReadingProgress(), 0);
+            setTimeout(() => {
+              this.updateReadingProgress();
+              if (post.onlyVideo) {
+                this.bindWatchVideoAspectListener();
+              }
+            }, 0);
           }
         },
         error: (err: unknown) => {
@@ -266,9 +295,48 @@ export class NewsPageComponent extends Destroyable {
         window.removeEventListener('scroll', this.scrollHandler);
       }
     }
+    this.unbindWatchVideoAspectListener();
     this.clearLikeThankYouTimer();
     this.seoService.resetToDefault();
     super.ngOnDestroy();
+  }
+
+  private applyMediaAspect(width?: number | null, height?: number | null): void {
+    const ratio = aspectRatioCss(width, height);
+    if (ratio) {
+      this.mediaAspectRatio.set(ratio);
+    }
+    const orientation = resolveMediaOrientation(width, height);
+    if (orientation) {
+      this.mediaOrientation.set(orientation);
+    }
+  }
+
+  private resetWatchMediaAspect(): void {
+    this.unbindWatchVideoAspectListener();
+    this.mediaAspectRatio.set(undefined);
+    this.mediaOrientation.set(undefined);
+  }
+
+  private bindWatchVideoAspectListener(): void {
+    this.unbindWatchVideoAspectListener();
+    const video = this.host.nativeElement.querySelector(
+      '.only-video video'
+    ) as HTMLVideoElement | null;
+    if (!video) return;
+
+    this.watchVideoEl = video;
+    video.addEventListener('loadedmetadata', this.onWatchVideoMetadata);
+    if (video.videoWidth > 0 && video.videoHeight > 0) {
+      this.applyMediaAspect(video.videoWidth, video.videoHeight);
+    }
+  }
+
+  private unbindWatchVideoAspectListener(): void {
+    if (this.watchVideoEl) {
+      this.watchVideoEl.removeEventListener('loadedmetadata', this.onWatchVideoMetadata);
+      this.watchVideoEl = null;
+    }
   }
 
   private clearLikeThankYouTimer(): void {
@@ -390,20 +458,48 @@ export class NewsPageComponent extends Destroyable {
       return;
     }
 
-    // Already sending a request for this post
+    // Already sending a request for this post (or waiting on authStateReady)
     if (this.readPendingForPost.has(post.id)) {
       return;
     }
 
-    // Check login status via Firebase Auth. If the user is not authenticated,
-    // show a lightweight modal explaining the points reward.
-    const firebaseUser = this.auth.currentUser;
-    if (!firebaseUser) {
-      this.recordAnonymousView(post);
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+
+    // Wait for Firebase to finish restoring the session before choosing
+    // anonymous vs authenticated read. Otherwise SSR/hydration + fast scroll
+    // can record an anonymous view and permanently skip XP/mission toasts.
+    this.readPendingForPost.add(post.id);
+    void this.auth.authStateReady().then(() => {
+      this.readPendingForPost.delete(post.id);
+
+      const latest = this.news();
+      if (!latest || latest.id !== post.id) {
+        return;
+      }
+      if (this.readSentForPost.has(latest.id) || this.readPendingForPost.has(latest.id)) {
+        return;
+      }
+
+      if (!this.auth.currentUser) {
+        this.recordAnonymousView(latest);
+        return;
+      }
+
+      this.markAuthenticatedRead(latest);
+    }).catch(() => {
+      this.readPendingForPost.delete(post.id);
+    });
+  }
+
+  private markAuthenticatedRead(post: PostDetail): void {
+    if (this.readSentForPost.has(post.id) || this.readPendingForPost.has(post.id)) {
       return;
     }
 
     this.readPendingForPost.add(post.id);
+    this.missionFeedback.invalidatePendingSeed();
     this.homeService
       .markPostRead(post.id, post.slug)
       .pipe(takeUntil(this.destroy$))
@@ -423,29 +519,40 @@ export class NewsPageComponent extends Destroyable {
             this.applyViewsCount(res.viewsCount);
           }
 
-          const hadNewMission = this.missionFeedback.handleMissionsUpdate(res.missions);
+          const hadNewMission = this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
 
-          if (hadNewMission || !shouldShowReadReward(res, post.id, post.viewed)) {
+          if (
+            !shouldShowReadXpToastAfterWrite({
+              hadNewMission,
+              res,
+              postId: post.id,
+              postViewed: post.viewed,
+            })
+          ) {
             return;
           }
 
-          const points = readRewardPoints(res, post.id);
+          const points = readXpToastPoints(res, post.id);
           try {
             this.snackBar.openFromComponent(ReadRewardToastComponent, {
               data: { points },
               duration: 4000,
               horizontalPosition: 'right',
               verticalPosition: 'bottom',
-              panelClass: ['read-reward-snackbar']
+              panelClass: ['read-reward-snackbar'],
             });
           } catch {
-            this.snackBar.open(`Você recebeu ${points} pontos! 🎉`, 'Fechar', { duration: 4000, panelClass: ['read-reward-snackbar'], verticalPosition: 'bottom' });
+            this.snackBar.open(`Você recebeu ${points} pontos! 🎉`, 'Fechar', {
+              duration: 4000,
+              panelClass: ['read-reward-snackbar'],
+              verticalPosition: 'bottom',
+            });
           }
         },
         error: (err: unknown) => {
           this.readPendingForPost.delete(post.id);
           this.feedback.showError(apiErrorMessage(err, 'Não foi possível registrar a leitura.'));
-        }
+        },
       });
   }
 
@@ -624,7 +731,7 @@ export class NewsPageComponent extends Destroyable {
       .subscribe({
         next: (res) => {
           this.savePending.set(false);
-          this.missionFeedback.handleMissionsUpdate(res.missions);
+          this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
         },
         error: (err: unknown) => {
           this.savePending.set(false);
@@ -693,7 +800,7 @@ export class NewsPageComponent extends Destroyable {
             if (slug) {
               this.homeService.invalidatePostCache(slug);
             }
-            this.missionFeedback.handleMissionsUpdate(res.missions);
+            this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
           },
           error: (err: unknown) => {
             this.likePending.set(false);

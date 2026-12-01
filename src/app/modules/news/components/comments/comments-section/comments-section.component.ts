@@ -29,6 +29,7 @@ import { apiErrorMessage } from '../../../../../shared/utils/api-error-message';
 import { ReadRewardToastComponent } from '../../../../../shared/components/read-reward-toast/read-reward-toast.component';
 import { LoginRequiredDialogComponent } from '../../../../../shared/components/login-required-dialog/login-required-dialog.component';
 import { ConfirmDialogComponent } from '../../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { commentXpPoints } from '../../../../../shared/utils/write-xp-feedback';
 import { CommentItemComponent, CommentTargetKind } from '../comment-item/comment-item.component';
 import { CommentInputComponent } from '../comment-input/comment-input.component';
 
@@ -275,26 +276,20 @@ export class CommentsSectionComponent extends Destroyable implements OnInit {
           this.homeService.invalidateHomeFeedCache();
         }
 
-        if (res.missions) {
-          this.missionFeedback.handleMissionsUpdate(res.missions);
-        }
+        this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
 
-        const xpReward = res.rewards?.find(
-          (r) =>
-            r.source?.startsWith('COMMENT_XP') ||
-            r.source?.startsWith('EXPERIENCE_COMMENT_XP')
-        );
-        if (xpReward && xpReward.xpDelta > 0) {
+        const commentXp = commentXpPoints(res.rewards);
+        if (commentXp != null) {
           try {
             this.snackBar.openFromComponent(ReadRewardToastComponent, {
-              data: { points: xpReward.xpDelta },
+              data: { points: commentXp },
               duration: 3500,
               horizontalPosition: 'right',
               verticalPosition: 'bottom',
               panelClass: ['read-reward-snackbar'],
             });
           } catch {
-            this.feedback.showSuccess(`+${xpReward.xpDelta} XP por comentar!`);
+            this.feedback.showSuccess(`+${commentXp} XP por comentar!`);
           }
         }
       },
@@ -326,7 +321,7 @@ export class CommentsSectionComponent extends Destroyable implements OnInit {
   onDeleteRequested(commentId: string): void {
     const ref = this.dialog.open(ConfirmDialogComponent, {
       data: {
-        message: 'Excluir este comentário?',
+        message: 'Excluir este comentário? O XP ganho por ele será revertido.',
         confirmLabel: 'Excluir',
         cancelLabel: 'Cancelar',
       },
@@ -337,15 +332,17 @@ export class CommentsSectionComponent extends Destroyable implements OnInit {
       .subscribe((confirmed) => {
         if (!confirmed) return;
 
+        this.missionFeedback.invalidatePendingSeed();
         const delete$ =
           this.experienceId
             ? this.experienceService.deleteComment(commentId)
             : this.commentService.delete(commentId);
 
         delete$.pipe(takeUntil(this.destroy$)).subscribe({
-          next: () => {
+          next: (res) => {
             this.comments.update((list) => list.filter((c) => c.id !== commentId));
             this.lastDeletedCommentId.set(commentId);
+            this.missionFeedback.handleMissionsUpdate(res?.missions, res?.rewards);
           },
           error: (err: unknown) => {
             this.feedback.showError(apiErrorMessage(err, 'Não foi possível excluir o comentário.'));

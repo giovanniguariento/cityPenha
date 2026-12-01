@@ -43,6 +43,31 @@ export function extractPostVideoFromHtml(
 }
 
 /**
+ * CSS `aspect-ratio` value from pixel dimensions (e.g. `"1080 / 1920"`).
+ * Returns undefined when either side is missing or non-positive.
+ */
+export function aspectRatioCss(
+  width?: number | null,
+  height?: number | null
+): string | undefined {
+  if (width == null || height == null) return undefined;
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return undefined;
+  if (width <= 0 || height <= 0) return undefined;
+  return `${Math.round(width)} / ${Math.round(height)}`;
+}
+
+/** Portrait when height > width; landscape otherwise (square counts as landscape). */
+export function mediaOrientation(
+  width?: number | null,
+  height?: number | null
+): 'portrait' | 'landscape' | undefined {
+  if (width == null || height == null) return undefined;
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return undefined;
+  if (width <= 0 || height <= 0) return undefined;
+  return height > width ? 'portrait' : 'landscape';
+}
+
+/**
  * Makes watch-page markup crawl-friendly: poster on self-hosted video and no lazy
  * loading on the primary player.
  */
