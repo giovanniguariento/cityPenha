@@ -16,6 +16,8 @@ const mockItem = (overrides: Partial<AdminWordpressAccessItem> = {}): AdminWordp
   wordpressPassword: 'secret',
   wordpressLoginUrl: 'https://citypenha.com/wp-login.php',
   credentialsStatus: 'ready',
+  canCreatePosts: false,
+  canCreateExperiences: false,
   ...overrides,
 });
 
