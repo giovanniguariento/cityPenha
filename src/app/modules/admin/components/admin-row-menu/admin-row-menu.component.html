@@ -1,0 +1,48 @@
+<button
+  #trigger
+  type="button"
+  class="row-menu__trigger"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="isOpen()"
+  [attr.aria-label]="ariaLabel()"
+  (click)="toggle($event)"
+>
+  <svg width="18" height="4" viewBox="0 0 18 4" fill="currentColor" aria-hidden="true">
+    <circle cx="2" cy="2" r="2" />
+    <circle cx="9" cy="2" r="2" />
+    <circle cx="16" cy="2" r="2" />
+  </svg>
+</button>
+
+@if (isOpen()) {
+<div
+  class="row-menu__backdrop"
+  data-testid="row-menu-backdrop"
+  (click)="close(true)"
+  (wheel)="close()"
+  (touchmove)="close()"
+  role="presentation"
+></div>
+<div
+  #menu
+  class="row-menu__panel"
+  role="menu"
+  [style.top]="position().top"
+  [style.bottom]="position().bottom"
+  [style.right]="position().right"
+  (keydown)="onMenuKeydown($event)"
+>
+  @for (item of items(); track item.id) {
+  <button
+    type="button"
+    role="menuitem"
+    class="row-menu__item"
+    [class.row-menu__item--danger]="item.danger"
+    [disabled]="item.disabled"
+    (click)="choose(item)"
+  >
+    {{ item.label }}
+  </button>
+  }
+</div>
+}

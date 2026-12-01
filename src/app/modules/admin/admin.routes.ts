@@ -73,6 +73,21 @@ export const ADMIN_ROUTES: Routes = [
             (m) => m.AdminWordpressAccessPage
           ),
       },
+      {
+        path: 'qr-codes',
+        loadComponent: () =>
+          import('./pages/qr-codes/qr-codes-list.page').then((m) => m.AdminQrCodesListPage),
+      },
+      {
+        path: 'qr-codes/new',
+        loadComponent: () =>
+          import('./pages/qr-codes/qr-code-form.page').then((m) => m.AdminQrCodeFormPage),
+      },
+      {
+        path: 'qr-codes/:id',
+        loadComponent: () =>
+          import('./pages/qr-codes/qr-code-form.page').then((m) => m.AdminQrCodeFormPage),
+      },
     ],
   },
 ];

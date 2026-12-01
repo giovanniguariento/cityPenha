@@ -1,0 +1,63 @@
+// Shared admin primitives (.admin-*, .btn-*, .field, tokens) are global via styles.scss.
+// Do not `@use '../../admin-shared'` here: it re-emits the whole sheet into this component
+// (dead under emulated encapsulation) and breaks the anyComponentStyle budget.
+
+.exp-suggest {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 4px;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  max-height: 220px;
+  overflow: auto;
+  background: var(--admin-surface-muted);
+  box-shadow: 0 8px 20px color-mix(in srgb, #000 12%, transparent);
+
+  li {
+    margin: 0;
+  }
+
+  li + li {
+    margin-top: 2px;
+  }
+
+  li button {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--admin-text);
+    padding: 0.7rem 0.8rem;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font: inherit;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--admin-hover);
+      outline: none;
+    }
+
+    strong {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--admin-text);
+    }
+
+    span {
+      font-size: 0.75rem;
+      color: var(--admin-text-muted);
+      opacity: 1;
+    }
+  }
+}
+
+.field-error {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--admin-danger);
+  font-size: 0.8rem;
+}

@@ -1,0 +1,83 @@
+<section class="admin-page">
+  <header class="admin-page__header">
+    <div>
+      <h1>QR Codes</h1>
+      <p>
+        {{ items().length }} QR Code(s). Check-in em eventos: pontos 1× por dia por usuário (calendário BR).
+      </p>
+    </div>
+    <div class="admin-page__header-actions">
+      <a class="btn-primary" routerLink="/admin/qr-codes/new">+ Novo QR Code</a>
+    </div>
+  </header>
+
+  @if (loading()) {
+  <p class="admin-state" aria-busy="true">Carregando QR Codes…</p>
+  } @else if (error()) {
+  <p class="admin-state admin-state--error">{{ error() }}</p>
+  } @else if (items().length === 0) {
+  <p class="admin-empty">Nenhum QR Code cadastrado. Crie o primeiro para um evento da Agenda.</p>
+  } @else {
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>QR Code</th>
+          <th>Evento</th>
+          <th class="num">Pontos</th>
+          <th>Validade</th>
+          <th class="num">Leituras</th>
+          <th>Estado</th>
+          <th class="actions">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.item.id) {
+        @let item = row.item;
+        <tr>
+          <td data-label="QR Code">
+            <div class="admin-table__title">
+              <strong>{{ item.label }}</strong>
+              <span><code>{{ item.code }}</code></span>
+            </div>
+          </td>
+          <td data-label="Evento">
+            @if (item.experience; as exp) {
+            <span>{{ exp.title }}</span>
+            } @else {
+            <span>—</span>
+            }
+          </td>
+          <td data-label="Pontos" class="num">+{{ item.xpReward }} XP · +{{ item.coinReward }} 🪙</td>
+          <td data-label="Validade">{{ item.expiresAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+          <td data-label="Leituras" class="num">{{ item.scanCount }}</td>
+          <td data-label="Estado">
+            <span class="admin-chip" [class.admin-chip--success]="item.status === 'active'"
+              [class.admin-chip--warn]="item.status === 'expired'"
+              [class.admin-chip--danger]="item.status === 'revoked'"
+              [class.admin-chip--info]="item.status === 'event_unavailable'">{{ statusLabel(item.status) }}</span>
+          </td>
+          <td data-label="Ações" class="actions">
+            <app-admin-row-menu
+              [items]="row.menu"
+              [ariaLabel]="'Ações do QR Code ' + item.label"
+              (select)="onMenuAction(item, $event)"
+            />
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  @if (previewDataUrl(); as src) {
+  <div class="qr-preview-backdrop" (click)="closePreview()" role="presentation">
+    <div class="qr-preview" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Prévia do QR Code">
+      <h2>{{ previewLabel() }}</h2>
+      <img [src]="src" alt="QR Code" width="280" height="280" />
+      <button type="button" class="btn-primary" (click)="closePreview()">Fechar</button>
+    </div>
+  </div>
+  }
+</section>

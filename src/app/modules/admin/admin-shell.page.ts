@@ -41,6 +41,12 @@ export class AdminShellPage {
       icon: 'wordpress',
       description: 'Credenciais WP dos usuários',
     },
+    {
+      label: 'QR Codes',
+      path: 'qr-codes',
+      icon: 'qr',
+      description: 'Check-in em eventos',
+    },
   ];
 
   readonly logoUrl = APP_ASSETS.logo;

@@ -21,6 +21,9 @@ import {
   AdminWordpressAccessItem,
   WordpressAccessListQuery,
   WordpressAccessListResponse,
+  AdminQrCode,
+  AdminQrCodeCreate,
+  AdminQrCodePatch,
 } from '../../../shared/interface/admin.interface';
 
 /** Centraliza todas as chamadas ao prefixo `/admin/*`. Bearer é injetado pelo `authApiInterceptor`. */
@@ -246,6 +249,38 @@ export class AdminService {
         { enabled }
       )
       .pipe(this.unwrap<AdminWordpressAccessItem>());
+  }
+
+  // ── QR Codes ─────────────────────────────────────────────────────────────────
+
+  listQrCodes(): Observable<AdminQrCode[]> {
+    return this.http
+      .get<ApiSuccessEnvelope<AdminQrCode[]>>(`${this.base}/qr-codes`)
+      .pipe(this.unwrap<AdminQrCode[]>());
+  }
+
+  getQrCode(id: string): Observable<AdminQrCode> {
+    return this.http
+      .get<ApiSuccessEnvelope<AdminQrCode>>(`${this.base}/qr-codes/${id}`)
+      .pipe(this.unwrap<AdminQrCode>());
+  }
+
+  createQrCode(body: AdminQrCodeCreate): Observable<AdminQrCode> {
+    return this.http
+      .post<ApiSuccessEnvelope<AdminQrCode>>(`${this.base}/qr-codes`, body)
+      .pipe(this.unwrap<AdminQrCode>());
+  }
+
+  updateQrCode(id: string, patch: AdminQrCodePatch): Observable<AdminQrCode> {
+    return this.http
+      .patch<ApiSuccessEnvelope<AdminQrCode>>(`${this.base}/qr-codes/${id}`, patch)
+      .pipe(this.unwrap<AdminQrCode>());
+  }
+
+  revokeQrCode(id: string): Observable<AdminQrCode> {
+    return this.http
+      .delete<ApiSuccessEnvelope<AdminQrCode>>(`${this.base}/qr-codes/${id}`)
+      .pipe(this.unwrap<AdminQrCode>());
   }
 }
 

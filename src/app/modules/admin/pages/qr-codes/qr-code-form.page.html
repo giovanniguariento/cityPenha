@@ -1,0 +1,109 @@
+<section class="admin-page">
+  <header class="admin-page__header">
+    <div>
+      <h1>{{ title() }}</h1>
+      <p>
+        QR de check-in em evento. Pontos 1× por dia por usuário. Renovar altera só a validade — o código impresso
+        continua o mesmo.
+      </p>
+    </div>
+    <div class="admin-page__header-actions">
+      <a routerLink="/admin/qr-codes" class="btn-ghost">← Voltar</a>
+    </div>
+  </header>
+
+  @if (loading()) {
+  <p class="admin-state" aria-busy="true">Carregando…</p>
+  } @else if (error()) {
+  <p class="admin-state admin-state--error">{{ error() }}</p>
+  } @else {
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <div class="form-layout">
+      <div class="form-main">
+        <div class="admin-card">
+          <h3 class="admin-card__title">Evento</h3>
+          <div class="field">
+            <label for="qr-exp">Buscar evento</label>
+            <input
+              id="qr-exp"
+              class="input"
+              type="search"
+              formControlName="experienceSearch"
+              placeholder="Título do evento…"
+              (input)="onSearchInput($any($event.target).value)"
+              autocomplete="off"
+            />
+            @if (isNew() && experienceResults().length > 0) {
+            <ul class="exp-suggest" role="listbox">
+              @for (exp of experienceResults(); track exp.id) {
+              <li>
+                <button type="button" (click)="selectExperience(exp)">
+                  <strong>{{ exp.title }}</strong>
+                  <span>+{{ exp.xpReward }} XP · {{ exp.meta.dateLabel }}</span>
+                </button>
+              </li>
+              }
+            </ul>
+            }
+            @if (selectedExperience(); as sel) {
+            <span class="hint">Selecionado: {{ sel.title }} ({{ sel.slug }})</span>
+            }
+            @if (form.controls.experienceId.touched && form.controls.experienceId.invalid) {
+            <span class="field-error">Selecione um evento.</span>
+            }
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <h3 class="admin-card__title">Identificação e pontos</h3>
+          <div class="field">
+            <label for="qr-label">Nome / local</label>
+            <input id="qr-label" class="input" type="text" formControlName="label" maxlength="191" />
+          </div>
+          <div class="row-grid">
+            <div class="field">
+              <label for="qr-xp">XP</label>
+              <input id="qr-xp" class="input" type="number" min="0" formControlName="xpReward" />
+              <span class="hint">Sugestão: XP do evento (editável).</span>
+            </div>
+            <div class="field">
+              <label for="qr-coins">Moedas</label>
+              <input id="qr-coins" class="input" type="number" min="0" formControlName="coinReward" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="qr-exp-at">Validade</label>
+            <input id="qr-exp-at" class="input" type="datetime-local" formControlName="expiresAt" />
+          </div>
+          @if (existing(); as qr) {
+          <p class="admin-card__hint">
+            Código: <code>{{ qr.code }}</code> · Leituras: {{ qr.scanCount }} · Estado: {{ qr.status }}
+          </p>
+          }
+        </div>
+      </div>
+
+      <aside class="form-aside">
+        <div class="admin-card">
+          <h3 class="admin-card__title">Regras</h3>
+          <p class="admin-card__hint">
+            Cada usuário ganha os pontos deste QR no máximo uma vez por dia (fuso de Brasília). Excluir = revogar;
+            renovar = nova validade no mesmo código.
+          </p>
+        </div>
+      </aside>
+    </div>
+
+    <div class="form-actions-sticky">
+      <a routerLink="/admin/qr-codes" class="btn-ghost">Cancelar</a>
+      <button
+        type="submit"
+        class="btn-primary"
+        [disabled]="submitting() || form.invalid || form.disabled"
+      >
+        @if (submitting()) { <span>Salvando…</span> } @else { <span>Salvar QR Code</span> }
+      </button>
+    </div>
+  </form>
+  }
+</section>

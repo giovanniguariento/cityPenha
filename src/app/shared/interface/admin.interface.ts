@@ -151,6 +151,47 @@ export interface WordpressAccessListQuery {
   q?: string;
 }
 
+/** Status calculado de um QR Code (GET /admin/qr-codes). */
+export type AdminQrCodeStatus = 'active' | 'expired' | 'revoked' | 'event_unavailable';
+
+export interface AdminQrCodeExperience {
+  id: string;
+  slug: string;
+  title: string;
+  status: string;
+}
+
+/** GET/POST/PATCH/DELETE /admin/qr-codes. */
+export interface AdminQrCode {
+  id: string;
+  code: string;
+  label: string;
+  xpReward: number;
+  coinReward: number;
+  expiresAt: string;
+  revokedAt: string | null;
+  status: AdminQrCodeStatus;
+  scanCount: number;
+  experience: AdminQrCodeExperience | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminQrCodeCreate {
+  experienceId: string;
+  label: string;
+  xpReward: number;
+  coinReward?: number;
+  expiresAt: string;
+}
+
+export type AdminQrCodePatch = Partial<{
+  label: string;
+  xpReward: number;
+  coinReward: number;
+  expiresAt: string;
+}>;
+
 /** Resposta de POST /admin/missions/:id/preview. */
 export interface PreviewResponse {
   missionId: string;

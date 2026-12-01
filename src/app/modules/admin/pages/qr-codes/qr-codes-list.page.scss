@@ -1,0 +1,42 @@
+// Shared admin primitives (.admin-*, .btn-*, .field, tokens) are global via styles.scss.
+// Do not `@use '../../admin-shared'` here: it re-emits the whole sheet into this component
+// (dead under emulated encapsulation) and breaks the anyComponentStyle budget.
+
+.admin-chip--danger {
+  background: color-mix(in srgb, #ef4444 18%, transparent);
+  color: #b91c1c;
+}
+
+.qr-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 1rem;
+}
+
+.qr-preview {
+  background: var(--admin-surface, #fff);
+  color: var(--admin-text, #111);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  img {
+    display: block;
+    border-radius: 8px;
+    background: #fff;
+  }
+}
