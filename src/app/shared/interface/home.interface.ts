@@ -88,6 +88,7 @@ export interface PostLikePayload {
   level?: UserLevel | null;
   user?: PublicUser;
   completedMissionsCount?: number;
+  rewards?: Reward[];
 }
 
 /** Recompensa aplicada num endpoint de write (FRONTEND_GAMIFICATION.md §5). */
@@ -179,6 +180,7 @@ export interface FolderPostMutationPayload {
   level?: UserLevel | null;
   user?: PublicUser;
   completedMissionsCount?: number;
+  rewards?: Reward[];
 }
 
 // User interface (UI perfil) — bio alinhada a `User.about` da API (GET/PATCH /user/me).
@@ -296,6 +298,11 @@ export interface UserMePayload {
 export interface FrequencyData {
   daysWithReads: string[];
   today: string;
+  /** Sequência canônica do backend (calendário BR, 1 dia de tolerância). */
+  currentStreak?: number;
+  readToday?: boolean;
+  /** Não leu hoje, mas leu ontem: a sequência segue ativa só até o fim de hoje. */
+  graceActive?: boolean;
 }
 
 /** Item em `topics` de GET /discovery (§3.3). */
@@ -373,6 +380,17 @@ export interface CreateCommentPayload {
   missions?: MissionApiItem[];
   badges?: unknown[];
   level?: unknown | null;
+  user?: { id: string; xp: number; coins: number };
+  completedMissionsCount?: number;
+  rewards?: Reward[];
+}
+
+/** Resposta de DELETE /comment/:id e DELETE /experience-comments/:id (após unwrap de `data`). */
+export interface DeleteCommentPayload {
+  id: string;
+  /** Só em comentários de experiência (compat). */
+  deleted?: boolean;
+  missions?: MissionApiItem[];
   user?: { id: string; xp: number; coins: number };
   completedMissionsCount?: number;
   rewards?: Reward[];

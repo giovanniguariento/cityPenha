@@ -75,17 +75,17 @@
         <div class="admin-card">
           <h3 class="admin-card__title">Como funciona</h3>
           <p class="admin-card__hint">
-            O nível atual é o maior cujo <code>minXp</code> e <code>minCompletedMissions</code> estão satisfeitos.
-            Criar levels intermediários <strong>não retroage</strong> recompensas para usuários que já passaram do
-            número.
+            O usuário sobe para o maior nível cujo <code>minXp</code> e <code>minCompletedMissions</code> estão
+            satisfeitos, e esse nível fica registrado como alcançado. Criar um level intermediário paga a recompensa
+            dele (uma única vez) na próxima ação de quem já passou do número.
           </p>
         </div>
 
         <div class="admin-card">
           <h3 class="admin-card__title">Ledger</h3>
           <p class="admin-card__hint">
-            Concessões geram entrada <code>LEVEL_UP:N</code> imutável; idempotente, mesmo se o usuário descer de
-            nível.
+            Níveis alcançados são marcos permanentes: o usuário nunca desce de nível, mesmo se perder XP ou uma
+            missão reversível. Cada concessão gera uma entrada <code>LEVEL_UP:N</code> imutável, paga uma única vez.
           </p>
         </div>
       </aside>

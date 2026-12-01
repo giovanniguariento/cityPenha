@@ -29,13 +29,19 @@
         <img src="assets/lightningBolt.svg" alt="" />
       </div>
       <div class="streak-info">
-        <span class="streak-number">{{ streakDaysFormatted() }}</span>
+        <span class="streak-number" data-testid="frequency-streak-number">{{ streakDaysFormatted() }}</span>
         <span class="streak-label">
           <span class="line">dias</span>
           <span class="line">seguidos</span>
         </span>
       </div>
     </div>
+
+    @if (showGraceHint()) {
+    <p class="grace-hint" role="status" data-testid="frequency-grace-hint">
+      Leia hoje para manter sua sequência ativa.
+    </p>
+    }
 
     <div class="week-days">
       @for (letter of weekDayLetters; track $index) {

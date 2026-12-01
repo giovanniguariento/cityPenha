@@ -72,6 +72,14 @@ $card-radius: 16px;
   text-align: center;
 }
 
+.grace-hint {
+  margin: -12px 0 20px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: $text-gray;
+  text-align: center;
+}
+
 .streak-card {
   display: flex;
   align-items: center;

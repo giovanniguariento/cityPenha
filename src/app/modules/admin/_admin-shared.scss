@@ -662,23 +662,30 @@
   }
 }
 
-// Sticky form actions na base do conteúdo (desktop)
+// Sticky form actions na base do conteúdo (desktop).
+// Full-bleed no padding de `.admin-content`, fundo igual ao da página para não “flutuar”.
 .form-actions-sticky {
   position: sticky;
   bottom: 0;
-  margin: 0 -32px -48px;
-  padding: 16px 32px;
-  background: color-mix(in srgb, var(--admin-surface) 92%, transparent);
-  backdrop-filter: saturate(140%) blur(8px);
-  border-top: 1px solid var(--admin-border);
+  z-index: 5;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
-  z-index: 5;
+  width: calc(100% + 64px);
+  max-width: none;
+  margin: 24px -32px 0;
+  padding: 16px 32px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  background: var(--admin-bg);
+  border-top: 1px solid var(--admin-border);
+  box-shadow: 0 -10px 24px color-mix(in srgb, var(--admin-bg) 88%, transparent);
 
   @media (max-width: 960px) {
-    margin: 0 -16px -60px;
-    padding: 14px 16px;
+    width: calc(100% + 32px);
+    margin: 20px -16px 0;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
   }
 }
 

@@ -7,3 +7,18 @@
   flex-direction: column;
   gap: 18px;
 }
+
+.reversible-warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning);
+
+  &--active {
+    font-weight: 700;
+    outline: 1px solid currentColor;
+  }
+}

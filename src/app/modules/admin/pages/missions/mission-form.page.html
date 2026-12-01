@@ -141,10 +141,30 @@
             </div>
           </div>
           <label class="toggle">
-            <input type="checkbox" formControlName="isReversible" />
+            <input type="checkbox" formControlName="isReversible" data-testid="mission-reversible-toggle" />
             Reversível
           </label>
-          <p class="admin-card__hint">Se ativada, a recompensa é estornada quando o usuário cair abaixo do alvo.</p>
+          <p class="admin-card__hint">
+            Desligado (padrão) = conquista permanente. Ligado = moedas e XP são estornados quando o usuário cair
+            abaixo do alvo.
+          </p>
+          @if (isStreakMetric()) {
+          <p class="reversible-warning" [class.reversible-warning--active]="isReversible()"
+            [attr.role]="isReversible() ? 'alert' : null" data-testid="mission-streak-warning">
+            Não recomendado para sequências: quando a sequência zera, o usuário perderia moedas e XP de um marco já
+            alcançado. Mantenha esta missão permanente.
+          </p>
+          } @else if (reversibilityRecommendation() === 'reversible') {
+          <p class="admin-card__hint" data-testid="mission-reversibility-recommendation">
+            Recomendado: reversível. Em ações que o usuário liga e desliga (como curtidas), o estorno evita farm de
+            curtir/descurtir em massa.
+          </p>
+          } @else if (reversibilityRecommendation() === 'permanent') {
+          <p class="admin-card__hint" data-testid="mission-reversibility-recommendation">
+            Recomendado: permanente. Para leituras, check-ins por QR e salvos (que o usuário costuma limpar depois de
+            ler), estornar soa como punição.
+          </p>
+          }
         </div>
 
         @if (mission()) {

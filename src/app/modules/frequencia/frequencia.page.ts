@@ -51,13 +51,6 @@ function sundayOfWeekContaining(dateKey: string): string {
   return toYmdLocal(d);
 }
 
-/** Saturday (end) of the week containing `dateKey`. */
-function saturdayOfWeekContaining(dateKey: string): string {
-  const d = new Date(sundayOfWeekContaining(dateKey) + 'T12:00:00');
-  d.setDate(d.getDate() + 6);
-  return toYmdLocal(d);
-}
-
 @Component({
   selector: 'app-frequencia',
   standalone: true,
@@ -86,6 +79,11 @@ export class FrequenciaPage implements OnInit {
   /** Full date (YYYY-MM-DD) of the most recent active day (solid red). */
   readonly currentStreakDateString = signal<string>('');
 
+  /** Canonical streak from GET /user/me/frequency (Brazil calendar, 1-day grace); null if absent. */
+  private readonly apiCurrentStreak = signal<number | null>(null);
+  readonly readToday = signal(false);
+  readonly graceActive = signal(false);
+
   /** Last date (YYYY-MM-DD) of the streak — most recent in daysWithReads. Streak count ends here. */
   private readonly lastStreakDate = computed(() => {
     const dates = this.streakDateStrings();
@@ -108,16 +106,6 @@ export class FrequenciaPage implements OnInit {
       c = prev;
     }
     return result;
-  });
-
-  /** True when the most recent read falls in the week of `today` (summary card + week row only). */
-  private readonly lastReadInCurrentWeek = computed(() => {
-    const todayStr = this.currentStreakDateString();
-    const last = this.lastStreakDate();
-    if (!todayStr || !last) return false;
-    const weekStart = sundayOfWeekContaining(todayStr);
-    const weekEnd = saturdayOfWeekContaining(todayStr);
-    return last >= weekStart && last <= weekEnd;
   });
 
   /**
@@ -146,11 +134,19 @@ export class FrequenciaPage implements OnInit {
     return keys;
   });
 
-  /** Consecutive streak length for the summary; 0 if last read is not this week or not today/yesterday. */
-  readonly streakDays = computed(() =>
-    this.lastReadInCurrentWeek() && this.lastReadContiguousWithToday()
-      ? this.consecutiveStreakDateSet().size
-      : 0
+  /**
+   * Streak shown in the summary: the backend `currentStreak` (same rule as the mission engine).
+   * Fallback for older payloads: tail block ending today/yesterday (no week-boundary reset).
+   */
+  readonly streakDays = computed(() => {
+    const fromApi = this.apiCurrentStreak();
+    if (fromApi != null) return fromApi;
+    return this.lastReadContiguousWithToday() ? this.consecutiveStreakDateSet().size : 0;
+  });
+
+  /** Streak still alive only thanks to yesterday's read: nudge the user to read today. */
+  readonly showGraceHint = computed(
+    () => this.graceActive() && !this.readToday() && this.streakDays() > 0
   );
 
   /** Streak number with leading zero when < 10 (e.g. 05, 09). */
@@ -195,6 +191,11 @@ export class FrequenciaPage implements OnInit {
             next: (data) => {
               this.streakDateStrings.set(data.daysWithReads ?? []);
               this.currentStreakDateString.set(data.today ?? '');
+              this.apiCurrentStreak.set(
+                typeof data.currentStreak === 'number' ? Math.max(0, data.currentStreak) : null
+              );
+              this.readToday.set(data.readToday === true);
+              this.graceActive.set(data.graceActive === true);
               this.buildCalendar();
               this.loading.set(false);
               this.error.set(null);
@@ -217,7 +218,7 @@ export class FrequenciaPage implements OnInit {
   });
 
   isChecked(weekdayIndex: number): boolean {
-    if (!this.lastReadInCurrentWeek() || !this.lastReadContiguousWithToday()) return false;
+    if (this.streakDays() <= 0 || !this.lastReadContiguousWithToday()) return false;
     const keys = this.currentWeekDateKeys();
     const dateStr = keys[weekdayIndex];
     if (!dateStr) return false;

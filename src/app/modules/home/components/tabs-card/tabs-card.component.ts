@@ -140,7 +140,7 @@ export class TabsCardComponent extends Destroyable implements OnChanges {
           this.feedback.showSuccess(
             willBookmark ? 'Artigo salvo na sua biblioteca.' : 'Artigo removido dos salvos.'
           );
-          this.missionFeedback.handleMissionsUpdate(res.missions);
+          this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
         },
         error: (err: unknown) => {
           this.savePending.set(false);

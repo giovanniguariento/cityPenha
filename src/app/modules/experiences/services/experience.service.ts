@@ -8,6 +8,7 @@ import {
   CommentView,
   CreateCommentPayload,
   CommentLikePayload,
+  DeleteCommentPayload,
 } from '../../../shared/interface/home.interface';
 import {
   CreateExperienceFields,
@@ -136,12 +137,12 @@ export class ExperienceService {
       .pipe(map((r) => r.data));
   }
 
-  deleteComment(commentId: string): Observable<void> {
+  deleteComment(commentId: string): Observable<DeleteCommentPayload> {
     return this.http
-      .delete<ApiSuccessEnvelope<{ deleted: boolean }>>(
+      .delete<ApiSuccessEnvelope<DeleteCommentPayload>>(
         `${this.api}/experience-comments/${commentId}`
       )
-      .pipe(map(() => undefined));
+      .pipe(map((r) => r.data));
   }
 
   private toFormData(

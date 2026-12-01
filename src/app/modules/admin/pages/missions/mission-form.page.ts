@@ -45,6 +45,13 @@ import { AdminService } from '../../services/admin.service';
 const KEY_REGEX = /^[a-z0-9_]+$/;
 const ADMIN_THEME_STORAGE_KEY = 'admin-theme-mode';
 
+/** Métricas de sequência: zeram com o tempo, então nunca devem estornar conquistas passadas. */
+export const STREAK_METRIC_KEYS: readonly string[] = ['consecutive_reading_days'];
+/** Ações que o usuário liga/desliga: reversível protege contra curtir/descurtir em massa. */
+export const TOGGLEABLE_METRIC_KEYS: readonly string[] = ['total_likes', 'total_experience_likes'];
+
+export type ReversibilityRecommendation = 'reversible' | 'permanent';
+
 function keyValidator(control: AbstractControl): ValidationErrors | null {
   const v = (control.value ?? '').toString().trim();
   if (!v) return null;
@@ -145,6 +152,21 @@ export class AdminMissionFormPage {
   readonly selectedMetric = computed(
     () => this.metrics().find((m) => m.key === this.selectedMetricKey()) ?? null
   );
+
+  readonly isReversible = toSignal(
+    this.form.controls.isReversible.valueChanges.pipe(
+      startWith(this.form.controls.isReversible.value)
+    ),
+    { initialValue: this.form.controls.isReversible.value }
+  );
+
+  readonly isStreakMetric = computed(() => STREAK_METRIC_KEYS.includes(this.selectedMetricKey()));
+
+  readonly reversibilityRecommendation = computed<ReversibilityRecommendation | null>(() => {
+    const key = this.selectedMetricKey();
+    if (!key) return null;
+    return TOGGLEABLE_METRIC_KEYS.includes(key) ? 'reversible' : 'permanent';
+  });
 
   constructor() {
     combineLatest([this.admin.getMetrics(), this.route.paramMap])

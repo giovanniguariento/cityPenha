@@ -8,6 +8,7 @@ import {
   CommentView,
   CreateCommentPayload,
   CommentLikePayload,
+  DeleteCommentPayload,
 } from '../../../shared/interface/home.interface';
 
 @Injectable({ providedIn: 'root' })
@@ -65,9 +66,9 @@ export class CommentService {
       .pipe(map((r) => r.data));
   }
 
-  delete(commentId: string): Observable<void> {
+  delete(commentId: string): Observable<DeleteCommentPayload> {
     return this.http
-      .delete<ApiSuccessEnvelope<{ id: string }>>(`${this.api}/comment/${commentId}`)
-      .pipe(map(() => undefined));
+      .delete<ApiSuccessEnvelope<DeleteCommentPayload>>(`${this.api}/comment/${commentId}`)
+      .pipe(map((r) => r.data));
   }
 }

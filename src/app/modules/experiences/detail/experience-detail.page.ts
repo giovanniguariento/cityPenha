@@ -22,6 +22,11 @@ import { ReadRewardToastComponent } from '../../../shared/components/read-reward
 import { CommentsSectionComponent } from '../../news/components/comments/comments-section/comments-section.component';
 import { Destroyable } from '../../../shared/utils/destroyable';
 import { apiErrorMessage } from '../../../shared/utils/api-error-message';
+import {
+  EXPERIENCE_LIKE_XP_PREFIX,
+  EXPERIENCE_SHARE_XP_PREFIX,
+  experienceActionXpPoints,
+} from '../../../shared/utils/write-xp-feedback';
 import { FeedbackService } from '../../../shared/services/feedback.service';
 import { MissionFeedbackService } from '../../../shared/services/mission-feedback.service';
 import { ExperienceDetail } from '../../../shared/interface/experience.interface';
@@ -147,12 +152,10 @@ export class ExperienceDetailPage extends Destroyable {
           this.likePending.set(false);
           this.liked.set(res.liked);
           this.likeCount.set(res.likeCount);
-          if (res.missions) {
-            this.missionFeedback.handleMissionsUpdate(res.missions as never);
-          }
-          const xp = res.rewards?.find((r) => r.source?.startsWith('EXPERIENCE_LIKE_XP'));
-          if (xp && xp.xpDelta > 0) {
-            this.showXpToast(xp.xpDelta);
+          this.missionFeedback.handleMissionsUpdate(res.missions as never, res.rewards);
+          const likeXp = experienceActionXpPoints(res.rewards, EXPERIENCE_LIKE_XP_PREFIX);
+          if (likeXp != null) {
+            this.showXpToast(likeXp);
             this.likeThankYou.set(true);
           }
         },
@@ -208,12 +211,10 @@ export class ExperienceDetailPage extends Destroyable {
       .subscribe({
         next: (res) => {
           this.sharePending.set(false);
-          if (res.missions) {
-            this.missionFeedback.handleMissionsUpdate(res.missions as never);
-          }
-          const xp = res.rewards?.find((r) => r.source?.startsWith('EXPERIENCE_SHARE_XP'));
-          if (xp && xp.xpDelta > 0) {
-            this.showXpToast(xp.xpDelta);
+          this.missionFeedback.handleMissionsUpdate(res.missions as never, res.rewards);
+          const shareXp = experienceActionXpPoints(res.rewards, EXPERIENCE_SHARE_XP_PREFIX);
+          if (shareXp != null) {
+            this.showXpToast(shareXp);
           }
         },
         error: () => {
