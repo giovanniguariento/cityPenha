@@ -1,0 +1,56 @@
+@use '../../../styles/mine-list-page';
+
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.qr-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.qr-preview__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.qr-preview__card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 360px);
+  background: var(--bg-card);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  h2 {
+    margin: 0;
+    font-family: Lato, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  img {
+    width: 100%;
+    border-radius: 16px;
+    display: block;
+  }
+}
+
+.qr-preview__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}

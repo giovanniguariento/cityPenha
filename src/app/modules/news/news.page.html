@@ -97,7 +97,35 @@
 </div>
 
 <div class="content content--enter" *ngIf="news()">
-  <span class="tag-xp" data-tour="article-content">+10 XP</span>
+  @if (coachMarkVisible()) {
+  <div class="coach-mark" role="note" data-testid="article-coach-mark">
+    <span class="coach-mark__text">
+      @if (postContentType() === 'video') {
+      Assista ao vídeo para ganhar +{{ xpPerRead() }} XP
+      } @else {
+      Role até o fim da matéria para ganhar +{{ xpPerRead() }} XP
+      }
+    </span>
+    <button type="button" class="coach-mark__close" aria-label="Dispensar dica" data-testid="coach-mark-dismiss"
+      (click)="dismissCoachMark()">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M3 3l8 8M11 3L3 11" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+  }
+  <span class="tag-xp xp-badge" data-tour="article-content">
+    @if (news()?.viewed) {
+    ✓ Lido · XP ganho
+    } @else {
+    +{{ news()?.xpPerRead ?? 10 }} XP
+    }
+  </span>
+  @if (showAlreadyReadChip()) {
+  <p class="already-read-chip" role="status" data-testid="already-read-chip">
+    ✓ Você já ganhou o XP desta matéria
+  </p>
+  }
   <h1 class="title">{{ news()?.title | decodeHtmlEntities }}</h1>
   <div class="description" [innerHTML]="news()?.resume"></div>
   <div class="info">
@@ -117,11 +145,24 @@
     <div class="author">
       <img [src]="news()?.author?.avatarUrl" alt="">
       <span>{{news()?.author?.name}}</span>
-      <button type="button" (click)="onFollowClick()">{{following() ? "Seguindo" : "Seguir"}}</button>
+      <button
+        type="button"
+        class="teaser-control"
+        aria-label="Seguir autor (em breve)"
+        (click)="onFollowClick()"
+      >
+        Seguir
+        <span class="coming-soon-badge">Em breve</span>
+      </button>
     </div>
 
     <div class="actions">
-      <button type="button" (click)="onListenClick()">
+      <button
+        type="button"
+        class="teaser-control"
+        aria-label="Ouvir matéria (em breve)"
+        (click)="onListenClick()"
+      >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path
             d="M9.83463 7.4453L7.70329 6.02397C7.6028 5.95692 7.48597 5.91844 7.36531 5.91263C7.24464 5.90683 7.12466 5.93393 7.0182 5.99103C6.91173 6.04813 6.82279 6.13309 6.76086 6.23682C6.69894 6.34055 6.66637 6.45916 6.66663 6.57997V9.42197C6.66661 9.54266 6.69936 9.6611 6.76138 9.76464C6.8234 9.86818 6.91236 9.95294 7.01878 10.0099C7.1252 10.0668 7.24509 10.0938 7.36564 10.0879C7.48619 10.0821 7.60289 10.0436 7.70329 9.97663L9.83463 8.5553C9.92593 8.49442 10.0008 8.41194 10.0526 8.31518C10.1044 8.21842 10.1314 8.11037 10.1314 8.00063C10.1314 7.89089 10.1044 7.78285 10.0526 7.68609C10.0008 7.58933 9.92593 7.50618 9.83463 7.4453Z"
@@ -133,6 +174,7 @@
 
 
         <span>Ouvir</span>
+        <span class="coming-soon-badge">Em breve</span>
       </button>
       <button type="button" (click)="onSaveClick()" [disabled]="savePending()" [attr.aria-busy]="savePending()">
         @if(bookmarked()){
@@ -166,6 +208,13 @@
 
   <main class="article-body" [innerHTML]="news()?.content" *ngIf="!news()?.onlyVideo"></main>
 
+  <!-- End-of-article sentinel: reading XP must not require scrolling past comments/footer. -->
+  <div
+    class="article-end-sentinel"
+    data-article-end-sentinel
+    aria-hidden="true"
+  ></div>
+
   @if (showAds()) {
   <app-adsense-unit />
   }
@@ -175,6 +224,23 @@
     <span class="tag">{{tag}}</span>
     }
   </div>
+
+  @if (nearMissNudge(); as nudge) {
+  <aside class="end-card end-card--nudge" data-testid="near-miss-card" aria-label="Quase lá">
+    <p class="end-card__title">Quase lá!</p>
+    <p class="end-card__text">{{ nudge.message }}</p>
+    <a class="end-card__cta" [routerLink]="nudge.route" data-testid="near-miss-cta">Continuar</a>
+  </aside>
+  }
+
+  @if (showMissedXpCard()) {
+  <aside class="end-card end-card--missed" data-testid="missed-xp-card" role="status">
+    <p class="end-card__title">Você já poderia ter ganho <span class="end-card__xp">+{{ missedXpToday() }} XP</span> hoje</p>
+    <p class="end-card__text">Crie sua conta para guardar seu XP e suas moedas.</p>
+    <button type="button" class="end-card__cta" data-testid="missed-xp-login" (click)="onMissedXpLoginClick()">Entrar
+      para acumular XP</button>
+  </aside>
+  }
 
   <section class="post-feedback-card" [class.post-feedback-card--complete]="readingTime() >= 100"
     aria-labelledby="post-feedback-heading">

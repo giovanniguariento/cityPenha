@@ -18,6 +18,7 @@ const mockItem = (overrides: Partial<AdminWordpressAccessItem> = {}): AdminWordp
   credentialsStatus: 'ready',
   canCreatePosts: false,
   canCreateExperiences: false,
+  canCreateQrCodes: false,
   ...overrides,
 });
 
@@ -31,6 +32,7 @@ describe('AdminWordpressAccessPage', () => {
     admin = jasmine.createSpyObj('AdminService', [
       'listWordpressAccess',
       'provisionWordpressAccess',
+      'setCanCreateQrCodes',
     ]);
     feedback = jasmine.createSpyObj('FeedbackService', ['showSuccess', 'showError']);
 
@@ -103,5 +105,29 @@ describe('AdminWordpressAccessPage', () => {
 
     expect(feedback.showError).toHaveBeenCalled();
     expect(component.provisioningUserId()).toBeNull();
+  }));
+
+  it('toggleCanCreateQrCodes updates the item on success', fakeAsync(() => {
+    const input = { checked: true } as HTMLInputElement;
+    admin.setCanCreateQrCodes.and.returnValue(of(mockItem({ canCreateQrCodes: true })));
+
+    component.toggleCanCreateQrCodes(component.items()[0], input);
+    tick();
+
+    expect(admin.setCanCreateQrCodes).toHaveBeenCalledWith('user-1', true);
+    expect(component.items()[0].canCreateQrCodes).toBe(true);
+    expect(feedback.showSuccess).toHaveBeenCalled();
+  }));
+
+  it('toggleCanCreateQrCodes reverts the checkbox and shows error on failure', fakeAsync(() => {
+    const input = { checked: true } as HTMLInputElement;
+    admin.setCanCreateQrCodes.and.returnValue(throwError(() => ({ status: 500 })));
+
+    component.toggleCanCreateQrCodes(component.items()[0], input);
+    tick();
+
+    expect(input.checked).toBe(false);
+    expect(feedback.showError).toHaveBeenCalled();
+    expect(component.togglingUserId()).toBeNull();
   }));
 });

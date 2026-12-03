@@ -3,6 +3,8 @@ import { Component, signal } from '@angular/core';
 import { provideRouter, Router, RouterModule, RouterOutlet } from '@angular/router';
 import { App } from './app';
 import { InstallPromptComponent } from './shared/components/install-prompt/install-prompt.component';
+import { CelebrationService } from './shared/services/celebration.service';
+import { GamificationStateService } from './shared/services/gamification-state.service';
 import { MissionFeedbackService } from './shared/services/mission-feedback.service';
 import { PwaService } from './shared/services/pwa.service';
 import { StoreData } from './shared/store/store';
@@ -44,6 +46,8 @@ describe('App', () => {
         { provide: StoreData, useValue: store },
         { provide: PwaService, useValue: pwa },
         { provide: MissionFeedbackService, useValue: {} },
+        { provide: GamificationStateService, useValue: {} },
+        { provide: CelebrationService, useValue: {} },
       ],
     })
       .overrideComponent(App, {

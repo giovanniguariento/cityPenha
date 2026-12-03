@@ -6,7 +6,13 @@
   [routerLink]="['/artigos', newsDestaque.categorySlug, newsDestaque.slug]"
 >
   <div class="header">
-    <span class="exp" data-tour="feed-xp">+10 XP</span>
+    <span class="exp" data-tour="feed-xp">
+      @if (newsDestaque.viewed) {
+      ✓ Lido · XP ganho
+      } @else {
+      +{{ newsDestaque.xpPerRead ?? 10 }} XP
+      }
+    </span>
     <div class="options" #optionsRoot>
       <button
         type="button"
@@ -66,7 +72,7 @@
             </svg>
           </span>
           <span class="options-menu__label">Silenciar autor</span>
-          <span class="soon-badge">Em breve</span>
+          <span class="coming-soon-badge">Em breve</span>
         </button>
 
         <button
@@ -89,7 +95,7 @@
             </svg>
           </span>
           <span class="options-menu__label">Mostrar mais disso</span>
-          <span class="soon-badge">Em breve</span>
+          <span class="coming-soon-badge">Em breve</span>
         </button>
 
         <button
@@ -107,7 +113,7 @@
             </svg>
           </span>
           <span class="options-menu__label">Mostrar menos disso</span>
-          <span class="soon-badge">Em breve</span>
+          <span class="coming-soon-badge">Em breve</span>
         </button>
 
         <button
@@ -124,7 +130,7 @@
             </svg>
           </span>
           <span class="options-menu__label">Reportar</span>
-          <span class="soon-badge">Em breve</span>
+          <span class="coming-soon-badge">Em breve</span>
         </button>
       </div>
       }
@@ -137,7 +143,7 @@
       <span class="tag">{{ tagLabel | decodeHtmlEntities }}</span>
       <span class="reading-time">{{newsDestaque.readingTime}} Min Leitura</span>
       <span
-        *ngIf="newsDestaque.viewed && newsDestaque.type !== 'anuncio'"
+        *ngIf="newsDestaque.viewed"
         class="viewed-hint"
         role="status"
         title="Você já leu esta notícia"

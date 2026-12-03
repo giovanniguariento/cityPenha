@@ -8,9 +8,12 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { MissionFeedbackService } from './mission-feedback.service';
+import { CelebrationService } from './celebration.service';
+import { GamificationStateService } from './gamification-state.service';
 import { AuthService } from './auth.service';
 import { HomeService } from '../../modules/home/services/home.service';
 import { MissionApiItem } from '../interface/home.interface';
@@ -55,16 +58,23 @@ describe('MissionFeedbackService', () => {
     TestBed.configureTestingModule({
       providers: [
         MissionFeedbackService,
+        CelebrationService,
+        GamificationStateService,
         { provide: PLATFORM_ID, useValue: 'browser' },
         { provide: AuthService, useValue: { user$ } },
         {
           provide: HomeService,
-          useValue: { getMissions: () => of([]) },
+          useValue: {
+            getMissions: () => of([]),
+            getMe: () => of(null),
+            getFrequency: () => of(null),
+          },
         },
         {
           provide: MatSnackBar,
           useValue: { openFromComponent, open },
         },
+        { provide: MatDialog, useValue: { open: jasmine.createSpy('dialogOpen') } },
       ],
     });
 

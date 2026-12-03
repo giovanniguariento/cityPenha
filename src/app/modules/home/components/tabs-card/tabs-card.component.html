@@ -3,10 +3,15 @@
   <div class="card-content">
 
     <div class="card-meta-top">
-      <span class="xp">+10 XP</span>
-      <span class="level">Nivel 1+</span>
+      <span class="xp">
+        @if (card.viewed) {
+        ✓ Lido · XP ganho
+        } @else {
+        +{{ card.xpPerRead ?? 10 }} XP
+        }
+      </span>
       <span
-        *ngIf="card.viewed && card.type !== 'anuncio'"
+        *ngIf="card.viewed"
         class="viewed-hint"
         role="status"
         title="Você já leu esta notícia"
@@ -113,7 +118,7 @@
                 </svg>
               </span>
               <span class="options-menu__label">Silenciar autor</span>
-              <span class="soon-badge">Em breve</span>
+              <span class="coming-soon-badge">Em breve</span>
             </button>
 
             <button
@@ -136,7 +141,7 @@
                 </svg>
               </span>
               <span class="options-menu__label">Mostrar mais disso</span>
-              <span class="soon-badge">Em breve</span>
+              <span class="coming-soon-badge">Em breve</span>
             </button>
 
             <button
@@ -154,7 +159,7 @@
                 </svg>
               </span>
               <span class="options-menu__label">Mostrar menos disso</span>
-              <span class="soon-badge">Em breve</span>
+              <span class="coming-soon-badge">Em breve</span>
             </button>
 
             <button
@@ -171,7 +176,7 @@
                 </svg>
               </span>
               <span class="options-menu__label">Reportar</span>
-              <span class="soon-badge">Em breve</span>
+              <span class="coming-soon-badge">Em breve</span>
             </button>
           </div>
         </ng-template>

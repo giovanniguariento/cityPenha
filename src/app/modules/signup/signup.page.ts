@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { first } from 'rxjs/operators';
 import { AuthService } from '../../shared/services/auth.service';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
 import { HomeService } from '../home/services/home.service';
 import { PublicUser } from '../../shared/interface/home.interface';
 import { FeedbackService } from '../../shared/services/feedback.service';
@@ -23,14 +24,19 @@ import { SITE_URL } from '../../shared/constants/site-url';
 })
 export class SignupPage {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly authIntent = inject(AuthIntentService);
   private readonly homeService = inject(HomeService);
   private readonly feedback = inject(FeedbackService);
   private readonly seo = inject(SeoService);
 
   readonly submitting = signal(false);
   readonly showPassword = signal(false);
+  readonly returnUrlQueryParams = this.authIntent.returnUrlQueryParams(
+    this.route.snapshot.queryParamMap.get('returnUrl')
+  );
 
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
@@ -47,7 +53,7 @@ export class SignupPage {
     });
   }
   goBack(): void {
-    void this.router.navigate(['/login']);
+    void this.router.navigate(['/login'], { queryParams: this.returnUrlQueryParams });
   }
 
   togglePasswordVisibility(): void {
@@ -95,7 +101,7 @@ export class SignupPage {
               }
             }
             this.feedback.showSuccess('Conta criada com sucesso!');
-            void this.router.navigate(['/home']);
+            void this.router.navigateByUrl(this.resolvedReturnUrl());
           },
           error: (err: unknown) => {
             this.submitting.set(false);
@@ -108,5 +114,11 @@ export class SignupPage {
       this.submitting.set(false);
       this.feedback.showError(firebaseAuthErrorMessage(err));
     }
+  }
+
+  private resolvedReturnUrl(): string {
+    return this.authIntent.sanitizeReturnUrl(
+      this.route.snapshot.queryParamMap.get('returnUrl')
+    );
   }
 }

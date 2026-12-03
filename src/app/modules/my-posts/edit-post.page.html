@@ -21,7 +21,7 @@
 
   <main class="edit-post__body">
     @if (loading()) {
-    <p class="edit-post__state" aria-busy="true">A carregar postagem…</p>
+    <p class="edit-post__state" aria-busy="true">Carregando postagem…</p>
     } @else if (loadError()) {
     <p class="edit-post__state edit-post__state--error">{{ loadError() }}</p>
     } @else {
@@ -98,7 +98,7 @@
     <section class="edit-post__category" aria-label="Categoria">
       <span class="edit-post__title-label">Categoria</span>
       @if (categoriesLoading()) {
-      <p class="edit-post__category-hint">A carregar categorias…</p>
+      <p class="edit-post__category-hint">Carregando categorias…</p>
       } @else if (categories().length === 0) {
       <p class="edit-post__category-hint">Nenhuma categoria disponível.</p>
       } @else {

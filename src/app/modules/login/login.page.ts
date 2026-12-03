@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../shared/services/auth.service';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
 import { HomeService } from '../home/services/home.service';
 import { PublicUser } from '../../shared/interface/home.interface';
 import { FeedbackService } from '../../shared/services/feedback.service';
@@ -25,7 +26,9 @@ type LoginProvider = 'google';
 })
 export class LoginPage {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
+  private readonly authIntent = inject(AuthIntentService);
   private readonly homeService = inject(HomeService);
   private readonly feedback = inject(FeedbackService);
   private readonly seo = inject(SeoService);
@@ -33,6 +36,9 @@ export class LoginPage {
   readonly submittingProvider = signal<LoginProvider | null>(null);
   readonly submitting = computed(() => this.submittingProvider() !== null);
   readonly logoUrl = APP_ASSETS.logo;
+  readonly returnUrlQueryParams = this.authIntent.returnUrlQueryParams(
+    this.route.snapshot.queryParamMap.get('returnUrl')
+  );
 
   constructor() {
     this.seo.setNoIndexPage({
@@ -47,17 +53,21 @@ export class LoginPage {
   }
 
   onSkip(): void {
-    this.router.navigate(['/home']);
+    void this.router.navigateByUrl(this.resolvedReturnUrl());
   }
 
   onLogin(provider: string): void {
     if (provider === 'email') {
-      void this.router.navigate(['/login/email']);
+      void this.router.navigate(['/login/email'], {
+        queryParams: this.returnUrlQueryParams,
+      });
       return;
     }
 
     if (provider === 'facebook' || provider === 'apple') {
-      this.feedback.showComingSoon();
+      this.feedback.showComingSoon(
+        provider === 'apple' ? 'Login com Apple' : 'Login com Facebook'
+      );
     }
   }
 
@@ -81,7 +91,7 @@ export class LoginPage {
                 // ignore storage errors
               }
             }
-            this.router.navigate(['/home']);
+            void this.router.navigateByUrl(this.resolvedReturnUrl());
           },
           error: (err: unknown) => {
             this.submittingProvider.set(null);
@@ -92,11 +102,17 @@ export class LoginPage {
         });
     } catch {
       this.submittingProvider.set(null);
-      this.feedback.showError('Não foi possível iniciar sessão com o Google.');
+      this.feedback.showError('Não foi possível entrar com o Google.');
     }
   }
 
   logout(): Promise<void> {
     return this.authService.logout();
+  }
+
+  private resolvedReturnUrl(): string {
+    return this.authIntent.sanitizeReturnUrl(
+      this.route.snapshot.queryParamMap.get('returnUrl')
+    );
   }
 }

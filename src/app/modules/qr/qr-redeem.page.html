@@ -1,13 +1,34 @@
-<section class="qr-redeem">
-  <h1>QR Code</h1>
-  <p>{{ message() }}</p>
+<section class="qr-redeem" [attr.data-status]="status()">
+  <h1>Check-in</h1>
 
-  @if (status() === 'need_login') {
-  <a routerLink="/login" class="qr-redeem__btn">Entrar</a>
-  } @else if (status() === 'error') {
+  @if (status() === 'need_login' && preview(); as p) {
+  <div class="qr-redeem__preview">
+    @if (p.experience; as exp) {
+    <h2 class="qr-redeem__title">{{ exp.title }}</h2>
+    @if (exp.venue) {
+    <p class="qr-redeem__venue">{{ exp.venue }}</p>
+    }
+    } @else {
+    <h2 class="qr-redeem__title">QR Code de check-in</h2>
+    }
+    @if (rewardLabel()) {
+    <p class="qr-redeem__reward" data-testid="qr-reward">{{ rewardLabel() }}</p>
+    }
+    <p class="qr-redeem__hint">{{ message() }}</p>
+    <button type="button" class="qr-redeem__btn" (click)="loginAndCheckIn()">
+      Entrar e fazer check-in
+    </button>
+  </div>
+  } @else if (status() === 'invalid') {
+  <p class="qr-redeem__message">{{ message() }}</p>
   <button type="button" class="qr-redeem__btn" (click)="goHome()">Ir para o início</button>
-  } @else if (status() === 'loading') {
-  <p class="qr-redeem__busy" aria-busy="true">Aguarde…</p>
+  } @else if (status() === 'error') {
+  <p class="qr-redeem__message">{{ message() }}</p>
+  <button type="button" class="qr-redeem__btn" (click)="goHome()">Ir para o início</button>
+  } @else if (status() === 'loading' || status() === 'redeeming') {
+  <p class="qr-redeem__busy" aria-busy="true">{{ message() }}</p>
+  } @else if (status() === 'done') {
+  <p class="qr-redeem__message">{{ message() }}</p>
   }
 </section>
 

@@ -34,20 +34,34 @@
         <span>{{ isSubmitting('google') ? 'Entrando…' : 'Continue com Google' }}</span>
       </button>
 
-      <button type="button" class="btn btn-social" [disabled]="submitting()" (click)="onLogin('apple')">
+      <button
+        type="button"
+        class="btn btn-social teaser-control"
+        [disabled]="submitting()"
+        aria-label="Continue com a Apple (em breve)"
+        (click)="onLogin('apple')"
+      >
         <img src="assets/apple-icon.svg" alt="" srcset="">
         <span>Continue com a Apple</span>
+        <span class="coming-soon-badge">Em breve</span>
       </button>
 
-      <button type="button" class="btn btn-social" [disabled]="submitting()" (click)="onLogin('facebook')">
+      <button
+        type="button"
+        class="btn btn-social teaser-control"
+        [disabled]="submitting()"
+        aria-label="Continue com o Facebook (em breve)"
+        (click)="onLogin('facebook')"
+      >
         <img src="assets/facebook-icon.svg" alt="" srcset="">
         <span>Continue com o Facebook</span>
+        <span class="coming-soon-badge">Em breve</span>
       </button>
 
     </div>
 
     <div class="signup-link">
-      Não tem conta? <a routerLink="/signup">cadastre-se</a>
+      Não tem conta? <a routerLink="/signup" [queryParams]="returnUrlQueryParams">cadastre-se</a>
     </div>
 
   </main>

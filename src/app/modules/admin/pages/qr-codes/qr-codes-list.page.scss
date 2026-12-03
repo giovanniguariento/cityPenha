@@ -26,7 +26,9 @@
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  max-width: 100%;
+  max-width: min(400px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
 
   h2 {
     margin: 0;
@@ -34,8 +36,12 @@
     text-align: center;
   }
 
-  img {
+  &__flyer {
     display: block;
+    width: min(360px, 100%);
+    height: auto;
+    max-height: 70vh;
+    object-fit: contain;
     border-radius: 8px;
     background: #fff;
   }

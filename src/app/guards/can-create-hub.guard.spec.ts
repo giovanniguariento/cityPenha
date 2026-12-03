@@ -6,7 +6,13 @@ import { HomeService } from '../modules/home/services/home.service';
 import { AuthService } from '../shared/services/auth.service';
 import { canCreateHubGuard } from './can-create-hub.guard';
 
-type Me = { user: { canCreatePosts?: unknown; canCreateExperiences?: unknown } };
+type Me = {
+  user: {
+    canCreatePosts?: unknown;
+    canCreateExperiences?: unknown;
+    canCreateQrCodes?: unknown;
+  };
+};
 
 describe('canCreateHubGuard', () => {
   let router: { navigate: jasmine.Spy };
@@ -75,10 +81,25 @@ describe('canCreateHubGuard', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('allows a user who can only create QR codes', async () => {
+    configure({ uid: 'qr-creator' });
+    homeService.getMe.and.returnValue(
+      of<Me>({
+        user: { canCreatePosts: false, canCreateExperiences: false, canCreateQrCodes: true },
+      })
+    );
+
+    expect(await runGuard()).toBe(true);
+
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('blocks a non-creator and sends them to /home', async () => {
     configure({ uid: 'reader' });
     homeService.getMe.and.returnValue(
-      of<Me>({ user: { canCreatePosts: false, canCreateExperiences: false } })
+      of<Me>({
+        user: { canCreatePosts: false, canCreateExperiences: false, canCreateQrCodes: false },
+      })
     );
 
     expect(await runGuard()).toBe(false);
@@ -89,7 +110,7 @@ describe('canCreateHubGuard', () => {
   it('treats missing or non-boolean flags as not permitted', async () => {
     configure({ uid: 'reader' });
     homeService.getMe.and.returnValue(
-      of<Me>({ user: { canCreatePosts: 'true', canCreateExperiences: 1 } })
+      of<Me>({ user: { canCreatePosts: 'true', canCreateExperiences: 1, canCreateQrCodes: 'yes' } })
     );
     expect(await runGuard()).toBe(false);
     expect(router.navigate).toHaveBeenCalledOnceWith(['/home']);

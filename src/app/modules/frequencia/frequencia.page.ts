@@ -5,14 +5,16 @@ import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
+import { catchError, of, take } from 'rxjs';
 import { HomeService } from '../home/services/home.service';
 import { LoginRequiredDialogComponent } from '../../shared/components/login-required-dialog/login-required-dialog.component';
 import { LegalFooterComponent } from '../../shared/components/legal-footer/legal-footer.component';
+import { NavComponent } from '../../shared/components/nav/nav.component';
 import { AuthService } from '../../shared/services/auth.service';
-import { take } from 'rxjs';
 import { SeoService } from '../../shared/services/seo.service';
 import { FeedbackService } from '../../shared/services/feedback.service';
 import { SITE_URL } from '../../shared/constants/site-url';
+import { Post } from '../../shared/interface/home.interface';
 
 const WEEKDAY_LETTERS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -54,7 +56,7 @@ function sundayOfWeekContaining(dateKey: string): string {
 @Component({
   selector: 'app-frequencia',
   standalone: true,
-  imports: [RouterLink, CommonModule, LegalFooterComponent],
+  imports: [RouterLink, CommonModule, LegalFooterComponent, NavComponent],
   templateUrl: './frequencia.page.html',
   styleUrl: './frequencia.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,6 +85,10 @@ export class FrequenciaPage implements OnInit {
   private readonly apiCurrentStreak = signal<number | null>(null);
   readonly readToday = signal(false);
   readonly graceActive = signal(false);
+  readonly readsToday = signal(0);
+  /** CTA target for Meta do dia — unread article route or `/home`. */
+  readonly dailyGoalCtaLink = signal<string | any[]>('/home');
+  readonly xpPerRead = signal(10);
 
   /** Last date (YYYY-MM-DD) of the streak — most recent in daysWithReads. Streak count ends here. */
   private readonly lastStreakDate = computed(() => {
@@ -149,6 +155,21 @@ export class FrequenciaPage implements OnInit {
     () => this.graceActive() && !this.readToday() && this.streakDays() > 0
   );
 
+  /** Meta do dia completed when at least one distinct read today. */
+  readonly dailyGoalCompleted = computed(
+    () => this.readsToday() >= 1 || this.readToday()
+  );
+
+  readonly dailyGoalMessage = computed(() => {
+    if (this.dailyGoalCompleted()) {
+      return '✓ Meta de leitura de hoje concluída!';
+    }
+    if (this.streakDays() > 0) {
+      return 'Leia 1 matéria hoje para manter sua sequência';
+    }
+    return 'Leia 1 matéria hoje para começar sua sequência';
+  });
+
   /** Streak number with leading zero when < 10 (e.g. 05, 09). */
   readonly streakDaysFormatted = computed(() => {
     const n = this.streakDays();
@@ -179,7 +200,7 @@ export class FrequenciaPage implements OnInit {
         if (!firebaseUser) {
           this.loading.set(false);
           this.dialog.open(LoginRequiredDialogComponent, {
-            data: { points: 10, actionLabel: 'acessar a frequência', noRedirect: true, isFrequencyContext: true }
+            data: { action: 'frequency', noRedirect: true },
           }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
           return;
         }
@@ -196,9 +217,13 @@ export class FrequenciaPage implements OnInit {
               );
               this.readToday.set(data.readToday === true);
               this.graceActive.set(data.graceActive === true);
+              this.readsToday.set(
+                typeof data.readsToday === 'number' ? Math.max(0, data.readsToday) : data.readToday ? 1 : 0
+              );
               this.buildCalendar();
               this.loading.set(false);
               this.error.set(null);
+              this.resolveDailyGoalCta();
             },
             error: (err: unknown) => {
               this.loading.set(false);
@@ -206,6 +231,52 @@ export class FrequenciaPage implements OnInit {
             },
           });
       });
+  }
+
+  /** Pick first unread feed article for the Meta do dia CTA; fall back to `/home`. */
+  private resolveDailyGoalCta(): void {
+    this.homeService
+      .getResourcesHome()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((feed) => {
+        const unread = this.findUnreadPost(feed?.carousel ?? [], feed?.categories ?? []);
+        if (unread?.categorySlug && unread?.slug) {
+          this.dailyGoalCtaLink.set(['/artigos', unread.categorySlug, unread.slug]);
+        } else {
+          this.dailyGoalCtaLink.set('/home');
+        }
+        const xp = unread?.xpPerRead;
+        if (typeof xp === 'number' && xp > 0) {
+          this.xpPerRead.set(xp);
+        }
+      });
+
+    this.homeService
+      .getGamificationRules()
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((rules) => {
+        if (rules && typeof rules.xpPerRead === 'number' && rules.xpPerRead > 0) {
+          this.xpPerRead.set(rules.xpPerRead);
+        }
+      });
+  }
+
+  private findUnreadPost(carousel: Post[], categories: { posts?: Post[] }[]): Post | null {
+    for (const p of carousel) {
+      if (p && !p.viewed && p.slug && p.categorySlug) return p;
+    }
+    for (const cat of categories) {
+      for (const p of cat.posts ?? []) {
+        if (p && !p.viewed && p.slug && p.categorySlug) return p;
+      }
+    }
+    return null;
   }
 
   /** Weekday index (0–6) when today is set but not in daysWithReads; otherwise -1. */

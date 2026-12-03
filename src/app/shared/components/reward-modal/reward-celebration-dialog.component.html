@@ -1,0 +1,65 @@
+<div class="reward-celebration" role="dialog" [attr.aria-label]="headline">
+  <p class="reward-celebration__eyebrow">Conquista</p>
+  <h2 class="reward-celebration__title">{{ headline }}</h2>
+
+  @if (data.leveledUp) {
+    <div class="reward-celebration__level">
+      @if (data.levelIconUrl) {
+        <img [src]="data.levelIconUrl" alt="" width="64" height="64" />
+      } @else {
+        <span class="reward-celebration__fallback" aria-hidden="true" data-testid="celebration-level-fallback">
+          <img src="assets/xp-icon.svg" alt="" width="36" height="36" />
+        </span>
+      }
+      @if (data.levelTitle) {
+        <p class="reward-celebration__level-title">{{ data.levelTitle }}</p>
+      }
+      @if (data.levelUpBonusXp > 0 || data.levelUpBonusCoins > 0) {
+        <p class="reward-celebration__bonus">
+          @if (data.levelUpBonusXp > 0) {
+            <span>+{{ data.levelUpBonusXp }} XP</span>
+          }
+          @if (data.levelUpBonusXp > 0 && data.levelUpBonusCoins > 0) {
+            <span> · </span>
+          }
+          @if (data.levelUpBonusCoins > 0) {
+            <span>+{{ data.levelUpBonusCoins }} moedas</span>
+          }
+        </p>
+      }
+    </div>
+  }
+
+  @for (badge of data.badges; track badge.key) {
+    <div class="reward-celebration__badge">
+      @if (badge.iconUrl) {
+        <img [src]="badge.iconUrl" [alt]="badge.title" width="48" height="48" />
+      } @else {
+        <span
+          class="reward-celebration__fallback reward-celebration__fallback--sm"
+          aria-hidden="true"
+          data-testid="celebration-badge-fallback"
+        >
+          <img src="assets/mission-icon.svg" alt="" width="28" height="28" />
+        </span>
+      }
+      <div>
+        <p class="reward-celebration__badge-title">{{ badge.title }}</p>
+        @if (badge.description) {
+          <p class="reward-celebration__badge-desc">{{ badge.description }}</p>
+        }
+      </div>
+    </div>
+  }
+
+  <div class="reward-celebration__actions">
+    <button type="button" class="btn-primary" (click)="share()">
+      Compartilhar conquista
+    </button>
+    <button type="button" class="btn-ghost" (click)="close()">Continuar</button>
+  </div>
+
+  @if (shareStatus) {
+    <p class="reward-celebration__share-status" role="status">{{ shareStatus }}</p>
+  }
+</div>

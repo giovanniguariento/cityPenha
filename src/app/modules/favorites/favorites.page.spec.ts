@@ -1,9 +1,11 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Auth } from '@angular/fire/auth';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { UserFolder } from '../../shared/interface/home.interface';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
+import { AuthService } from '../../shared/services/auth.service';
+import { FeedbackService } from '../../shared/services/feedback.service';
 import { SeoService } from '../../shared/services/seo.service';
 import { HomeService } from '../home/services/home.service';
 import { NavComponent } from '../../shared/components/nav/nav.component';
@@ -47,8 +49,13 @@ describe('FavoritesPage', () => {
       imports: [FavoritesPage],
       providers: [
         provideRouter([]),
-        { provide: Auth, useValue: { currentUser: opts.user } },
+        { provide: AuthService, useValue: { user$: of(opts.user) } },
         { provide: HomeService, useValue: home },
+        AuthIntentService,
+        {
+          provide: FeedbackService,
+          useValue: jasmine.createSpyObj('FeedbackService', ['showComingSoon', 'showSuccess', 'showError']),
+        },
         { provide: SeoService, useValue: { setNoIndexPage: jasmine.createSpy('setNoIndexPage') } },
       ],
     })
@@ -65,12 +72,21 @@ describe('FavoritesPage', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('shows login message and skips API when guest', async () => {
+  it('shows anonymous value screen with login CTA preserving returnUrl /favorites', async () => {
     await configure({ user: null });
     expect(home.getUserFolders).not.toHaveBeenCalled();
-    expect(component.error()).toBe('Faça login para ver suas pastas.');
+    expect(component.isGuest()).toBe(true);
     expect(component.loading()).toBe(false);
-    expect(fixture.nativeElement.textContent).toContain('Faça login para ver suas pastas.');
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Salve matérias para ler depois e organize suas pastas');
+    expect(text).toContain('Entrar para ver seus salvos');
+
+    const router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.resolveTo(true);
+    component.goToLogin();
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { returnUrl: '/favorites' },
+    });
   });
 
   it('maps folders to cards with singular/plural article labels', async () => {
@@ -102,7 +118,7 @@ describe('FavoritesPage', () => {
     await configure({ user: { uid: 'u1' }, folders: [] });
     expect(component.categories()).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain(
-      'Ainda não tem pastas. Guarde artigos para os ver aqui.'
+      'Você ainda não tem pastas. Salve matérias para vê-las aqui.'
     );
   });
 

@@ -1,16 +1,112 @@
 header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  padding: 20px var(--space-30) 0 var(--space-30);
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: hidden;
+  padding: 16px 16px 0;
 
-  div {
+  @media (min-width: 480px) {
+    gap: 12px;
+    padding: 20px var(--space-30) 0 var(--space-30);
+  }
+
+  .header-actions {
     display: flex;
     align-items: center;
-    gap: 30px;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
 
-    img {
-      width: 25px;
+    @media (min-width: 480px) {
+      gap: 12px;
+      flex: 0 1 auto;
     }
+
+    > .icon-button {
+      flex-shrink: 0;
+    }
+  }
+}
+
+.progress-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(42vw, 148px);
+  padding: 5px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-chip-warm);
+  color: var(--brand-primary);
+  text-decoration: none;
+  font-family: Lato, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: transform 0.15s ease, background 0.15s ease;
+
+  @media (min-width: 480px) {
+    max-width: 168px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  &:hover {
+    background: var(--bg-chip-warm-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+.progress-chip--bump {
+  animation: progress-chip-bump 0.45s ease;
+}
+
+.progress-chip__level,
+.progress-chip__metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-primary);
+}
+
+.progress-chip__sep {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.progress-chip__icon {
+  display: block;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+@keyframes progress-chip-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -18,6 +114,8 @@ header {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 36px;
+  height: 36px;
   padding: 0;
   margin: 0;
   border: none;
@@ -26,7 +124,8 @@ header {
   transition: transform 0.15s ease, opacity 0.15s ease;
 
   img {
-    width: 25px;
+    width: 22px;
+    height: 22px;
   }
 
   &:hover {
@@ -39,13 +138,24 @@ header {
   }
 
   &:focus-visible {
-    outline: 2px solid var(--ion-color-primary, currentColor);
+    outline: 2px solid var(--brand-primary);
     outline-offset: 2px;
   }
 }
 
+/* Corner badge clears the bell without consuming header row width. */
+.header-actions .teaser-control {
+  gap: 0;
+}
+
 .logo {
-  width: 140px;
+  flex: 0 1 auto;
+  width: auto;
+  max-width: min(118px, 34vw);
   height: auto;
   object-fit: contain;
+
+  @media (min-width: 480px) {
+    max-width: 140px;
+  }
 }

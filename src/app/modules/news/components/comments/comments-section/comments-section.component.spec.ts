@@ -75,13 +75,19 @@ describe('CommentsSectionComponent — delete revocation feedback (P0-09)', () =
         { provide: AuthService, useValue: { user$: new BehaviorSubject(null) } },
         {
           provide: HomeService,
-          useValue: { getMissions: () => of([]), invalidateHomeFeedCache: jasmine.createSpy() },
+          useValue: {
+            getMissions: () => of([]),
+            getMe: () => of(null),
+            getFrequency: () => of(null),
+            invalidateHomeFeedCache: jasmine.createSpy(),
+          },
         },
         { provide: CommentService, useValue: commentService },
         { provide: ExperienceService, useValue: experienceService },
         { provide: FeedbackService, useValue: feedback },
-        // Root MatSnackBar used by the real MissionFeedbackService.
+        // Root Material used by CelebrationService / MissionFeedbackService.
         { provide: MatSnackBar, useValue: snackBar },
+        { provide: MatDialog, useValue: dialog },
       ],
     })
       .overrideComponent(CommentsSectionComponent, {

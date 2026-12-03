@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { first } from 'rxjs/operators';
 import { AuthService } from '../../shared/services/auth.service';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
 import { HomeService } from '../home/services/home.service';
 import { PublicUser } from '../../shared/interface/home.interface';
 import { FeedbackService } from '../../shared/services/feedback.service';
@@ -25,8 +26,10 @@ type LoginProvider = 'email' | 'google';
 })
 export class LoginEmailPage {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly authIntent = inject(AuthIntentService);
   private readonly homeService = inject(HomeService);
   private readonly feedback = inject(FeedbackService);
   private readonly seo = inject(SeoService);
@@ -34,6 +37,9 @@ export class LoginEmailPage {
   readonly submittingProvider = signal<LoginProvider | null>(null);
   readonly submitting = computed(() => this.submittingProvider() !== null);
   readonly showPassword = signal(false);
+  readonly returnUrlQueryParams = this.authIntent.returnUrlQueryParams(
+    this.route.snapshot.queryParamMap.get('returnUrl')
+  );
 
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -53,7 +59,7 @@ export class LoginEmailPage {
   }
 
   goBack(): void {
-    void this.router.navigate(['/login']);
+    void this.router.navigate(['/login'], { queryParams: this.returnUrlQueryParams });
   }
 
   togglePasswordVisibility(): void {
@@ -67,7 +73,9 @@ export class LoginEmailPage {
     }
 
     if (provider === 'facebook' || provider === 'apple') {
-      this.feedback.showComingSoon();
+      this.feedback.showComingSoon(
+        provider === 'apple' ? 'Login com Apple' : 'Login com Facebook'
+      );
     }
   }
 
@@ -91,7 +99,7 @@ export class LoginEmailPage {
                 // ignore storage errors
               }
             }
-            void this.router.navigate(['/home']);
+            void this.router.navigateByUrl(this.resolvedReturnUrl());
           },
           error: (err: unknown) => {
             this.submittingProvider.set(null);
@@ -102,7 +110,7 @@ export class LoginEmailPage {
         });
     } catch {
       this.submittingProvider.set(null);
-      this.feedback.showError('Não foi possível iniciar sessão com o Google.');
+      this.feedback.showError('Não foi possível entrar com o Google.');
     }
   }
 
@@ -137,7 +145,7 @@ export class LoginEmailPage {
                 // ignore storage errors
               }
             }
-            void this.router.navigate(['/home']);
+            void this.router.navigateByUrl(this.resolvedReturnUrl());
           },
           error: (err: unknown) => {
             this.submittingProvider.set(null);
@@ -149,8 +157,14 @@ export class LoginEmailPage {
     } catch (err: unknown) {
       this.submittingProvider.set(null);
       this.feedback.showError(
-        firebaseAuthErrorMessage(err, 'Não foi possível iniciar sessão. Tente novamente.')
+        firebaseAuthErrorMessage(err, 'Não foi possível entrar. Tente novamente.')
       );
     }
+  }
+
+  private resolvedReturnUrl(): string {
+    return this.authIntent.sanitizeReturnUrl(
+      this.route.snapshot.queryParamMap.get('returnUrl')
+    );
   }
 }

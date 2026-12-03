@@ -7,18 +7,19 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { Auth } from '@angular/fire/auth';
 import { EMPTY, from, switchMap } from 'rxjs';
 import { LoginRequiredDialogComponent } from '../login-required-dialog/login-required-dialog.component';
 import { APP_ASSETS } from '../../constants/app-assets';
 import { FeedbackService } from '../../services/feedback.service';
+import { GamificationStateService } from '../../services/gamification-state.service';
 import { HomeService } from '../../../modules/home/services/home.service';
 
 @Component({
   selector: 'app-header',
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
   standalone: true,
@@ -31,15 +32,19 @@ export class HeaderComponent implements OnInit {
   private readonly feedback = inject(FeedbackService);
   private readonly homeService = inject(HomeService);
   private readonly destroyRef = inject(DestroyRef);
+  readonly gamification = inject(GamificationStateService);
 
   readonly logoUrl = APP_ASSETS.logo;
   readonly canCreate = signal(false);
+  readonly isAuthenticated = signal(false);
 
   ngOnInit(): void {
     from(this.auth.authStateReady())
       .pipe(
         switchMap(() => {
-          if (!this.auth.currentUser) {
+          const loggedIn = !!this.auth.currentUser;
+          this.isAuthenticated.set(loggedIn);
+          if (!loggedIn) {
             this.canCreate.set(false);
             return EMPTY;
           }
@@ -50,8 +55,14 @@ export class HeaderComponent implements OnInit {
       .subscribe({
         next: (me) => {
           this.canCreate.set(
-            me.user.canCreatePosts === true || me.user.canCreateExperiences === true
+            me.user.canCreatePosts === true ||
+              me.user.canCreateExperiences === true ||
+              me.user.canCreateQrCodes === true
           );
+          // Silent hydrate if GamificationStateService hasn't finished yet.
+          if (!this.gamification.initialized()) {
+            this.gamification.hydrateFromMe(me);
+          }
         },
         error: () => this.canCreate.set(false),
       });
@@ -68,16 +79,14 @@ export class HeaderComponent implements OnInit {
     } else {
       this.dialog.open(LoginRequiredDialogComponent, {
         data: {
-          points: 10,
-          actionLabel: 'acessar a frequência',
+          action: 'frequency',
           noRedirect: true,
-          isFrequencyContext: true,
         },
       });
     }
   }
 
   onNotificationsClick(): void {
-    this.feedback.showComingSoon();
+    this.feedback.showComingSoon('Notificações');
   }
 }

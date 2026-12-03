@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   PLATFORM_ID,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -18,7 +19,6 @@ import { DetailSheetComponent } from '../../../shared/components/detail-sheet/de
 import { XpBadgeComponent } from '../../../shared/components/xp-badge/xp-badge.component';
 import { TagChipsComponent } from '../../../shared/components/tag-chips/tag-chips.component';
 import { LoginRequiredDialogComponent } from '../../../shared/components/login-required-dialog/login-required-dialog.component';
-import { ReadRewardToastComponent } from '../../../shared/components/read-reward-toast/read-reward-toast.component';
 import { CommentsSectionComponent } from '../../news/components/comments/comments-section/comments-section.component';
 import { Destroyable } from '../../../shared/utils/destroyable';
 import { apiErrorMessage } from '../../../shared/utils/api-error-message';
@@ -27,10 +27,11 @@ import {
   EXPERIENCE_SHARE_XP_PREFIX,
   experienceActionXpPoints,
 } from '../../../shared/utils/write-xp-feedback';
+import { CelebrationService } from '../../../shared/services/celebration.service';
 import { FeedbackService } from '../../../shared/services/feedback.service';
-import { MissionFeedbackService } from '../../../shared/services/mission-feedback.service';
 import { QrCheckinService } from '../../../shared/services/qr-checkin.service';
 import { ExperienceDetail } from '../../../shared/interface/experience.interface';
+import { BadgeApiItem, UserLevel } from '../../../shared/interface/home.interface';
 import { ExperienceService } from '../services/experience.service';
 import { ExperienceEventMetaComponent } from '../components/experience-event-meta/experience-event-meta.component';
 import { HomeService } from '../../home/services/home.service';
@@ -56,7 +57,7 @@ export class ExperienceDetailPage extends Destroyable {
   private readonly route = inject(ActivatedRoute);
   private readonly experienceService = inject(ExperienceService);
   private readonly feedback = inject(FeedbackService);
-  private readonly missionFeedback = inject(MissionFeedbackService);
+  private readonly celebration = inject(CelebrationService);
   private readonly qrCheckin = inject(QrCheckinService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
@@ -74,6 +75,19 @@ export class ExperienceDetailPage extends Destroyable {
   readonly sharePending = signal(false);
   readonly likeThankYou = signal(false);
   readonly currentUserId = signal<string | null>(null);
+
+  readonly showCheckInCard = computed(() => this.experience()?.hasActiveQrCode === true);
+  readonly checkedInToday = computed(() => this.experience()?.checkedInToday === true);
+  readonly checkInGuidance = computed(() => {
+    const exp = this.experience();
+    if (!exp?.hasActiveQrCode) return '';
+    if (exp.checkedInToday) return '✓ Check-in feito hoje';
+    const parts = [`Escaneie o QR no local · +${exp.xpReward} XP`];
+    if ((exp.activeQrCoinReward ?? 0) > 0) {
+      parts.push(`· +${exp.activeQrCoinReward} moedas`);
+    }
+    return parts.join(' ');
+  });
 
   constructor() {
     super();
@@ -132,7 +146,7 @@ export class ExperienceDetailPage extends Destroyable {
   onLikeClick(): void {
     if (!this.auth.currentUser) {
       this.dialog.open(LoginRequiredDialogComponent, {
-        data: { points: 5, actionLabel: 'curtir' },
+        data: { action: 'like' },
       });
       return;
     }
@@ -154,10 +168,16 @@ export class ExperienceDetailPage extends Destroyable {
           this.likePending.set(false);
           this.liked.set(res.liked);
           this.likeCount.set(res.likeCount);
-          this.missionFeedback.handleMissionsUpdate(res.missions as never, res.rewards);
           const likeXp = experienceActionXpPoints(res.rewards, EXPERIENCE_LIKE_XP_PREFIX);
+          this.celebration.celebrateWrite({
+            missions: res.missions as never,
+            rewards: res.rewards,
+            badges: res.badges as BadgeApiItem[] | undefined,
+            level: res.level as UserLevel | null | undefined,
+            user: res.user,
+            xpToast: likeXp != null ? { points: likeXp } : null,
+          });
           if (likeXp != null) {
-            this.showXpToast(likeXp);
             this.likeThankYou.set(true);
           }
         },
@@ -213,30 +233,20 @@ export class ExperienceDetailPage extends Destroyable {
       .subscribe({
         next: (res) => {
           this.sharePending.set(false);
-          this.missionFeedback.handleMissionsUpdate(res.missions as never, res.rewards);
           const shareXp = experienceActionXpPoints(res.rewards, EXPERIENCE_SHARE_XP_PREFIX);
-          if (shareXp != null) {
-            this.showXpToast(shareXp);
-          }
+          this.celebration.celebrateWrite({
+            missions: res.missions as never,
+            rewards: res.rewards,
+            badges: res.badges as BadgeApiItem[] | undefined,
+            level: res.level as UserLevel | null | undefined,
+            user: res.user,
+            xpToast: shareXp != null ? { points: shareXp } : null,
+          });
         },
         error: () => {
           this.sharePending.set(false);
         },
       });
-  }
-
-  private showXpToast(points: number): void {
-    try {
-      this.snackBar.openFromComponent(ReadRewardToastComponent, {
-        data: { points },
-        duration: 3500,
-        horizontalPosition: 'right',
-        verticalPosition: 'bottom',
-        panelClass: ['read-reward-snackbar'],
-      });
-    } catch {
-      this.feedback.showSuccess(`+${points} XP`);
-    }
   }
 
   private async fallbackCopyToClipboard(url: string): Promise<boolean> {

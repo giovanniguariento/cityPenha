@@ -68,6 +68,9 @@
 
   position: sticky;
   top: -30%;
+  /* Keep back/share + floating chrome under the white article sheet on scroll. */
+  z-index: 0;
+  isolation: isolate;
 }
 
 .only-video {
@@ -178,6 +181,12 @@
   padding: 13px 32px;
 }
 
+/* Sheet must sit above sticky hero chrome (header / floating nav / Em breve teasers). */
+.content {
+  position: relative;
+  z-index: 1;
+}
+
 .header,
 .news-floating-nav {
   display: flex;
@@ -263,16 +272,20 @@
 
   .tag-xp {
     align-self: flex-start;
-    border: 1px solid #FF1500;
-    border-radius: 20px;
+  }
 
-    padding: 7px 20px;
-
-    font-family: Lato;
+  .already-read-chip {
+    align-self: flex-start;
+    margin: -8px 0 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: Lato, sans-serif;
+    font-size: 0.8rem;
     font-weight: 500;
-    font-size: 16px;
-    line-height: 100%;
-    color: #FF1500;
+    line-height: 1.3;
   }
 
   .title {
@@ -607,4 +620,12 @@
 
 .divider {
   border: 2px solid #E3E3E3;
+}
+
+.article-end-sentinel {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
 }

@@ -75,6 +75,7 @@ export class CreatePostPage implements OnInit, OnDestroy {
   readonly categorySearchQuery = signal('');
   readonly canCreatePosts = signal(false);
   readonly canCreateExperiences = signal(false);
+  readonly canCreateQrCodes = signal(false);
   readonly permissionsReady = signal(false);
 
   readonly showPicker = computed(() => this.flow() === null);
@@ -115,8 +116,10 @@ export class CreatePostPage implements OnInit, OnDestroy {
         next: (me) => {
           const posts = me.user.canCreatePosts === true;
           const experiences = me.user.canCreateExperiences === true;
+          const qrCodes = me.user.canCreateQrCodes === true;
           this.canCreatePosts.set(posts);
           this.canCreateExperiences.set(experiences);
+          this.canCreateQrCodes.set(qrCodes);
           this.permissionsReady.set(true);
           if (posts) {
             this.loadCategories();
@@ -155,6 +158,10 @@ export class CreatePostPage implements OnInit, OnDestroy {
 
   chooseExperience(): void {
     void this.router.navigate(['/criar-experiencia']);
+  }
+
+  chooseQrCode(): void {
+    void this.router.navigate(['/criar-qr-code']);
   }
 
   onCategorySearchInput(event: Event): void {

@@ -1,16 +1,59 @@
 <header>
   <img [src]="logoUrl" alt="City Penha Digital" class="logo">
-  <div>
+  <div class="header-actions">
+    @if (isAuthenticated() && gamification.initialized()) {
+      <a
+        class="progress-chip"
+        routerLink="/missions"
+        [attr.aria-label]="gamification.chipAriaLabel()"
+        [class.progress-chip--bump]="gamification.progressBump() > 0"
+        data-tour="header-progress-chip"
+      >
+        <span class="progress-chip__level">Nível {{ gamification.levelNumber() }}</span>
+        <span class="progress-chip__sep" aria-hidden="true">·</span>
+        <span class="progress-chip__metric" data-testid="progress-chip-streak">
+          <img
+            class="progress-chip__icon"
+            src="assets/lightningBolt.svg"
+            alt=""
+            width="12"
+            height="12"
+            aria-hidden="true"
+            data-testid="progress-chip-streak-icon"
+          />
+          <span>{{ gamification.currentStreak() }}</span>
+        </span>
+        <span class="progress-chip__sep" aria-hidden="true">·</span>
+        <span class="progress-chip__metric" data-testid="progress-chip-coins">
+          <img
+            class="progress-chip__icon"
+            src="assets/coin-icon.svg"
+            alt=""
+            width="12"
+            height="12"
+            aria-hidden="true"
+            data-testid="progress-chip-coin-icon"
+          />
+          <span>{{ gamification.coins() }}</span>
+        </span>
+      </a>
+    }
     @if (canCreate()) {
     <button type="button" class="icon-button" aria-label="Criar" (click)="onCreateClick()">
       <img src="assets/create.svg" alt="">
     </button>
     }
-    <button type="button" class="icon-button" data-tour="header-frequency" aria-label="Raio" (click)="onFrequenciaClick()">
+    <button type="button" class="icon-button" data-tour="header-frequency" aria-label="Sequência de leitura" (click)="onFrequenciaClick()">
       <img src="assets/lightningBolt.svg" alt="">
     </button>
-    <button type="button" class="icon-button" aria-label="Notificações" (click)="onNotificationsClick()">
+    <button
+      type="button"
+      class="icon-button teaser-control"
+      aria-label="Notificações (em breve)"
+      (click)="onNotificationsClick()"
+    >
       <img src="assets/bell.svg" alt="">
+      <span class="coming-soon-badge coming-soon-badge--corner">Em breve</span>
     </button>
   </div>
 </header>

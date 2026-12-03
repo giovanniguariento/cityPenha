@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { canCreatePostsGuard } from './guards/can-create-posts.guard';
 import { canCreateExperiencesGuard } from './guards/can-create-experiences.guard';
+import { canCreateQrCodesGuard } from './guards/can-create-qr-codes.guard';
 import { canCreateHubGuard } from './guards/can-create-hub.guard';
 import { adminGuard } from './modules/admin/admin.guard';
 
@@ -57,6 +58,24 @@ export const routes: Routes = [
       ),
     canActivate: [authGuard, canCreateExperiencesGuard],
   },
+  {
+    path: 'criar-qr-code',
+    loadComponent: () =>
+      import('./modules/qr-codes/creator-qr-code-form.page').then((m) => m.CreatorQrCodeFormPage),
+    canActivate: [authGuard, canCreateQrCodesGuard],
+  },
+  {
+    path: 'meus-qr-codes',
+    loadComponent: () =>
+      import('./modules/qr-codes/my-qr-codes.page').then((m) => m.MyQrCodesPage),
+    canActivate: [authGuard, canCreateQrCodesGuard],
+  },
+  {
+    path: 'meus-qr-codes/:id/editar',
+    loadComponent: () =>
+      import('./modules/qr-codes/creator-qr-code-form.page').then((m) => m.CreatorQrCodeFormPage),
+    canActivate: [authGuard, canCreateQrCodesGuard],
+  },
   { path: 'artigos/:categorySlug/:slug', loadComponent: () => import('./modules/news/news.page').then(m => m.NewsPageComponent) },
   {
     path: 'criar-postagem',
@@ -83,7 +102,6 @@ export const routes: Routes = [
   {
     path: 'favorites',
     loadComponent: () => import('./modules/favorites/favorites.page').then(m => m.FavoritesPage),
-    canActivate: [authGuard],
   },
   {
     path: 'favorites/:folderId',
@@ -108,6 +126,11 @@ export const routes: Routes = [
   {
     path: 'missions',
     loadComponent: () => import('./modules/missions/missions.page').then(m => m.MissionsPage),
+  },
+  {
+    path: 'como-funciona',
+    loadComponent: () =>
+      import('./modules/como-funciona/como-funciona.page').then((m) => m.ComoFuncionaPage),
   },
   {
     path: 'qr/:code',

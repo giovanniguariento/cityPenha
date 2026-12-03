@@ -18,7 +18,7 @@
 
   <main class="content">
     @if (loading()) {
-    <p class="state-msg" aria-busy="true">A carregar frequência…</p>
+    <p class="state-msg" aria-busy="true">Carregando frequência…</p>
     } @else if (error()) {
     <p class="state-msg state-msg--error">{{ error() }}</p>
     } @else {
@@ -42,6 +42,22 @@
       Leia hoje para manter sua sequência ativa.
     </p>
     }
+
+    <section class="daily-goal daily-goal--card daily-goal-card" data-testid="frequency-daily-goal" aria-label="Meta do dia">
+      <h2 class="daily-goal__title daily-goal-card__title">Meta do dia</h2>
+      <p
+        class="daily-goal__msg daily-goal-card__msg"
+        [class.daily-goal__msg--done]="dailyGoalCompleted()"
+        [class.daily-goal-card__msg--done]="dailyGoalCompleted()"
+      >
+        {{ dailyGoalMessage() }}
+      </p>
+      @if (!dailyGoalCompleted()) {
+      <a class="daily-goal__cta daily-goal-card__cta" [routerLink]="dailyGoalCtaLink()" data-testid="frequency-daily-goal-cta">
+        Ler matéria agora
+      </a>
+      }
+    </section>
 
     <div class="week-days">
       @for (letter of weekDayLetters; track $index) {
@@ -94,5 +110,6 @@
     }
   </main>
 
-  <app-legal-footer />
+  <app-legal-footer [aboveNav]="true" />
 </div>
+<app-nav />

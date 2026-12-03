@@ -1,0 +1,55 @@
+<div class="qr-success" role="dialog" aria-label="Check-in realizado">
+  <p class="qr-success__eyebrow">Check-in</p>
+  <h2 class="qr-success__title">Check-in feito!</h2>
+  <p class="qr-success__event">{{ data.experienceTitle }}</p>
+  @if (data.venue) {
+    <p class="qr-success__venue">{{ data.venue }}</p>
+  }
+
+  <div class="qr-success__rewards" aria-live="polite">
+    @if (data.xpGranted > 0) {
+      <span class="qr-success__chip">+{{ data.xpGranted }} XP</span>
+    }
+    @if (data.coinsGranted > 0) {
+      <span class="qr-success__chip qr-success__chip--coins">+{{ data.coinsGranted }} moedas</span>
+    }
+    @if (data.xpGranted <= 0 && data.coinsGranted <= 0) {
+      <span class="qr-success__chip">Check-in registrado</span>
+    }
+  </div>
+
+  @if (data.leveledUp) {
+    <p class="qr-success__peak">
+      Você subiu para o Nível {{ data.levelNumber }}{{ data.levelTitle ? ' — ' + data.levelTitle : '' }}!
+    </p>
+  }
+
+  @for (m of data.missions; track m.title) {
+    <p class="qr-success__mission">
+      Missão concluída: {{ m.title }}
+      @if (m.xpReward > 0 || m.coinReward > 0) {
+        <span>
+          (
+          @if (m.xpReward > 0) { +{{ m.xpReward }} XP }
+          @if (m.xpReward > 0 && m.coinReward > 0) { · }
+          @if (m.coinReward > 0) { +{{ m.coinReward }} moedas }
+          )
+        </span>
+      }
+    </p>
+  }
+
+  @for (b of data.badges; track b.key) {
+    <p class="qr-success__badge">Insígnia: {{ b.title }}</p>
+  }
+
+  <div class="qr-success__actions">
+    <button type="button" class="btn-secondary qr-success__share" (click)="share()">Compartilhar</button>
+    <button type="button" class="btn-primary qr-success__primary" (click)="primary()">{{ primaryCta }}</button>
+    <button type="button" class="btn-ghost qr-success__dismiss" (click)="dismiss()">Fechar</button>
+  </div>
+
+  @if (shareStatus) {
+    <p class="qr-success__share-status" role="status">{{ shareStatus }}</p>
+  }
+</div>

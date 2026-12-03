@@ -7,6 +7,35 @@
 <app-header></app-header>
 <main class="home-main home-main--enter">
   <h1 class="visually-hidden">CityPenha Digital</h1>
+  @if (showDailyGoalStrip()) {
+  <div
+    class="daily-goal daily-goal--strip daily-goal-strip"
+    data-testid="home-daily-goal"
+    [class.daily-goal--done]="dailyGoalDone()"
+    [class.daily-goal-strip--done]="dailyGoalDone()"
+  >
+    @if (dailyGoalDone()) {
+    <span>{{ dailyGoalStripText() }}</span>
+    } @else {
+    <a [routerLink]="firstUnreadLink() || '/home'">
+      <span>{{ dailyGoalStripText() }}</span>
+      @if (dailyGoalStreak() > 0) {
+      <span class="daily-goal__streak" data-testid="home-daily-goal-streak">
+        <img
+          class="daily-goal__streak-icon"
+          src="assets/lightningBolt.svg"
+          alt=""
+          width="14"
+          height="14"
+          aria-hidden="true"
+        />
+        {{ dailyGoalStreak() }}
+      </span>
+      }
+    </a>
+    }
+  </div>
+  }
   <app-card-exp></app-card-exp>
   @if (!hasFeedContent()) {
   <p class="home-empty">Nenhuma matéria disponível no momento.</p>

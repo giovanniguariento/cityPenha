@@ -2,16 +2,23 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  color: var(--mat-snack-bar-supporting-text, #2f2f2f);
+  color: var(--text-primary, #262626);
   max-width: 320px;
+  font-family: Lato, sans-serif;
 }
 
-.emoji {
-  display: inline-block;
-  font-size: 22px;
-  line-height: 1.2;
+.toast-icon {
+  display: inline-flex;
   flex-shrink: 0;
-  animation: pop 900ms ease-in-out infinite;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+
+  img {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
 }
 
 .text {
@@ -50,16 +57,4 @@
   font-weight: 500;
   opacity: 0.88;
   line-height: 1.35;
-}
-
-@keyframes pop {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-5px) scale(1.12) rotate(-6deg);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
 }

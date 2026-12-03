@@ -1,24 +1,30 @@
 @if (apiLoading()) {
-<p class="profile-state profile-state--loading" aria-busy="true">A carregar perfil…</p>
+<p class="profile-state profile-state--loading" aria-busy="true">Carregando perfil…</p>
 } @else if (apiError()) {
 <p class="profile-state profile-state--error">{{ apiError() }}</p>
 }
 
-<div class="profile-container" *ngIf="user().avatarUrl && !apiLoading()">
+<div class="profile-container" *ngIf="!apiLoading() && user().name">
 
   <app-profile-page-header>
     <a routerLink="/profile/edit" profileHeaderStart class="icon-btn icon-btn--edit" aria-label="Editar perfil">
       <img src="assets/edit.svg" alt="" width="18" height="18" />
     </a>
     <div profileHeaderEnd class="actions">
-      <button type="button" class="icon-btn" aria-label="Compartilhar">
+      <button type="button" class="icon-btn" aria-label="Compartilhar perfil" (click)="onShareClick()">
         <span class="material-icons" aria-hidden="true">share</span>
       </button>
-      <button type="button" class="icon-btn" aria-label="Como funciona o CityPenha" (click)="replayTour()">
+      <a routerLink="/como-funciona" class="icon-btn" aria-label="Como funciona">
         <span class="material-icons" aria-hidden="true">help_outline</span>
-      </button>
-      <button type="button" class="icon-btn" aria-label="Configurações">
+      </a>
+      <button
+        type="button"
+        class="icon-btn teaser-control"
+        aria-label="Configurações (em breve)"
+        (click)="onSettingsClick()"
+      >
         <span class="material-icons" aria-hidden="true">settings</span>
+        <span class="coming-soon-badge">Em breve</span>
       </button>
     </div>
 
@@ -39,7 +45,11 @@
         </svg>
 
         <div class="avatar-inner">
+          @if (user().avatarUrl) {
           <img referrerpolicy="no-referrer" [src]="user().avatarUrl" alt="Foto de perfil" />
+          } @else {
+          <div class="avatar-fallback" aria-hidden="true">{{ avatarInitials() }}</div>
+          }
         </div>
 
         <span class="level-badge" #levelBadge>Nível {{ user().level }}</span>
@@ -49,11 +59,38 @@
       @if (user().about) {
       <p class="about">{{ user().about }}</p>
       }
+
+      @if (levelProgressDetail(); as lp) {
+      <div class="level-progress-panel" data-testid="level-progress-panel">
+        @if (showLevelBars()) {
+        <div class="level-axis">
+          <div class="level-axis__head">
+            <span>XP {{ lp.xp.current }}/{{ lp.xp.requiredForNext }}</span>
+            <span>{{ xpBarPercent() }}%</span>
+          </div>
+          <div class="level-axis__bar" aria-hidden="true">
+            <div class="level-axis__fill" [style.width.%]="xpBarPercent()"></div>
+          </div>
+        </div>
+        <div class="level-axis">
+          <div class="level-axis__head">
+            <span>Missões {{ lp.missions.current }}/{{ lp.missions.requiredForNext }}</span>
+            <span>{{ missionsBarPercent() }}%</span>
+          </div>
+          <div class="level-axis__bar" aria-hidden="true">
+            <div class="level-axis__fill" [style.width.%]="missionsBarPercent()"></div>
+          </div>
+        </div>
+        }
+        <p class="level-next-step">{{ levelNextStep() }}</p>
+      </div>
+      }
     </div>
 
     <nav class="profile-tabs">
       <button type="button" class="tab" [class.active]="activeTab() === 'geral'" (click)="setTab('geral')">Geral</button>
       <button type="button" class="tab" [class.active]="activeTab() === 'missoes'" (click)="setTab('missoes')">Missões</button>
+      <button type="button" class="tab" [class.active]="activeTab() === 'extrato'" (click)="setTab('extrato')">Extrato</button>
       <span class="tab-sep" aria-hidden="true"></span>
       <button type="button" class="tab" [class.active]="activeTab() === 'loja'" (click)="setTab('loja')">Loja</button>
     </nav>
@@ -98,28 +135,59 @@
     </a>
     }
 
+    @if (canCreateQrCodes()) {
+    <a routerLink="/meus-qr-codes" class="my-posts-link">
+      <span class="my-posts-link__icon material-icons" aria-hidden="true">qr_code_2</span>
+      <span class="my-posts-link__text">
+        <strong>Meus QR Codes</strong>
+        <span>Check-in dos seus eventos</span>
+      </span>
+      <span class="material-icons my-posts-link__chevron" aria-hidden="true">chevron_right</span>
+    </a>
+    }
+
     <div class="medals-section">
       <div class="section-header">
         <h2>Medalhas</h2>
-        <a href="#" class="edit-link">Editar</a>
+        <button type="button" class="edit-link teaser-control" aria-label="Editar medalhas (em breve)" (click)="onEditBadgesClick()">
+          Editar
+          <span class="coming-soon-badge">Em breve</span>
+        </button>
       </div>
 
+      @if (medalSlots().length === 0) {
+      <p class="medals-empty">Nenhuma medalha disponível ainda.</p>
+      } @else {
       <div class="medals-container">
-        @for (badge of medalSlots(); track badge?.id ?? $index) {
-        <div class="medal-slot" [class.medal-slot--empty]="!badge" [class.medal-slot--locked]="!!badge && !badge.earned"
-          [attr.aria-label]="badge ? badge.title : 'Insígnia bloqueada'" [attr.title]="badge ? badge.title : null">
-          @if (badge) {
+        @for (badge of medalSlots(); track badge.id) {
+        <button
+          type="button"
+          class="medal-slot"
+          [class.medal-slot--locked]="!badge.earned"
+          [attr.aria-label]="badge.title"
+          [attr.title]="badge.title"
+          (click)="openBadgeDetail(badge)"
+        >
           @if (hasBadgeImage(badge)) {
           <img class="medal-image" [src]="badge.iconUrl!" [alt]="badge.title" />
           } @else {
           <span class="medal-fallback" aria-hidden="true">{{ badgeInitial(badge) }}</span>
           }
-          } @else {
-          <div class="hexagon empty" aria-hidden="true"></div>
+          @if (!badge.earned) {
+          <img class="medal-lock" src="assets/lock-icon.svg" alt="" width="14" height="14" aria-hidden="true" />
           }
-        </div>
+          @if (!badge.earned && badge.threshold != null && badge.threshold > 0) {
+          <span class="medal-progress">
+            <span class="medal-progress__label">{{ badgeProgressLabel(badge) }}</span>
+            <span class="medal-progress__bar" aria-hidden="true">
+              <span class="medal-progress__fill" [style.width.%]="badgeMiniPercent(badge)"></span>
+            </span>
+          </span>
+          }
+        </button>
         }
       </div>
+      }
     </div>
     }
 
@@ -129,34 +197,96 @@
         <h2>Missões</h2>
       </header>
 
-      @if (missions().length === 0) {
+      @if (missionCards().length === 0) {
       <p class="missions-empty">Nenhuma missão disponível no momento.</p>
       } @else {
       <ul class="mission-progress-list">
-        @for (m of missions(); track m.id) {
+        @for (m of missionCards(); track m.id) {
         <li class="mission-progress-card" [class.completed]="m.completed">
-          <p class="mission-progress-title">{{ m.title }}</p>
-          <div class="mission-progress-bar">
-            <div class="mission-progress-fill" [style.width.%]="m.completed ? 100 : progressPercent(m)">
-              @if (!m.completed && m.progress > 0) {
-              <span class="mission-progress-text">{{ m.progress }}/{{ m.target }}</span>
+          <a class="mission-progress-link" [routerLink]="m.route">
+            <div class="mission-progress-top">
+              @if (m.iconUrl) {
+              <img class="mission-progress-icon" [src]="m.iconUrl" alt="" />
+              }
+              <div class="mission-progress-copy">
+                <p class="mission-progress-title">{{ m.title }}</p>
+                @if (m.category) {
+                <span class="mission-progress-category">{{ m.category }}</span>
+                }
+              </div>
+            </div>
+            <div class="mission-progress-meta">
+              <span>{{ m.progress }}/{{ m.target }}</span>
+              @if (!m.completed && m.rewardsLabel) {
+              <span class="mission-progress-rewards">{{ m.rewardsLabel }}</span>
+              }
+              @if (m.deadlineChip) {
+              <span class="mission-progress-chip">{{ m.deadlineChip }}</span>
+              }
+              @if (m.completedLabel) {
+              <span class="mission-progress-done">{{ m.completedLabel }}</span>
               }
             </div>
-            @if (!m.completed && m.progress === 0) {
-            <span class="mission-progress-text mission-progress-text--zero">{{ m.progress }}/{{ m.target }}</span>
+            <div class="mission-progress-bar" aria-hidden="true">
+              <div class="mission-progress-fill" [style.width.%]="m.completed ? 100 : progressPercent(m)"></div>
+            </div>
+            @if (m.isReversible && !m.completed) {
+            <p class="mission-progress-reversible">Reversível se desfazer a ação</p>
             }
-            @if (m.completed) {
-            <span class="mission-progress-check" aria-label="Concluída">
-              <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
-                <path d="M11.5 3.5L5.25 9.75L2.5 7" stroke="white" stroke-width="2" stroke-linecap="round"
-                  stroke-linejoin="round" />
-              </svg>
-            </span>
+          </a>
+        </li>
+        }
+      </ul>
+      }
+    </section>
+    }
+
+    @if (activeTab() === 'extrato') {
+    <section class="ledger-section" data-testid="ledger-section">
+      <header class="missions-header">
+        <h2>Extrato</h2>
+      </header>
+
+      @if (ledgerLoading()) {
+      <p class="missions-empty" aria-busy="true">Carregando extrato…</p>
+      } @else if (ledgerError() && ledgerItems().length === 0) {
+      <div class="ledger-error" role="alert">
+        <p>{{ ledgerError() }}</p>
+        <button type="button" class="ledger-btn" data-testid="ledger-retry" (click)="retryLedger()">Tentar novamente</button>
+      </div>
+      } @else if (ledgerItems().length === 0) {
+      <p class="missions-empty" data-testid="ledger-empty">Nenhuma movimentação registrada ainda</p>
+      } @else {
+      <ul class="ledger-list">
+        @for (item of ledgerItems(); track item.id) {
+        <li class="ledger-item" [class.ledger-item--negative]="ledgerIsNegative(item)" data-testid="ledger-item">
+          <div class="ledger-item__main">
+            <span class="ledger-item__label">{{ item.label }}</span>
+            <time class="ledger-item__date" [attr.datetime]="item.createdAt">{{ ledgerDate(item.createdAt) }}</time>
+            @if (item.reason === 'revoked') {
+            <span class="ledger-item__tag">Revertido</span>
+            }
+          </div>
+          <div class="ledger-item__deltas">
+            @for (label of ledgerDeltaLabels(item); track label) {
+            <strong>{{ label }}</strong>
             }
           </div>
         </li>
         }
       </ul>
+      @if (ledgerError()) {
+      <div class="ledger-error" role="alert">
+        <p>{{ ledgerError() }}</p>
+        <button type="button" class="ledger-btn" data-testid="ledger-retry" (click)="retryLedger()">Tentar novamente</button>
+      </div>
+      }
+      @if (ledgerNextCursor() && !ledgerError()) {
+      <button type="button" class="ledger-btn" data-testid="ledger-more" [disabled]="ledgerLoadingMore()"
+        (click)="loadMoreLedger()">
+        {{ ledgerLoadingMore() ? 'Carregando…' : 'Carregar mais' }}
+      </button>
+      }
       }
     </section>
     }

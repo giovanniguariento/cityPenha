@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../shared/services/auth.service';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
 import { FeedbackService } from '../../shared/services/feedback.service';
 import { SeoService } from '../../shared/services/seo.service';
 import { UserCredential } from '@angular/fire/auth';
@@ -35,7 +36,8 @@ describe('LoginPage', () => {
   let home: jasmine.SpyObj<Pick<HomeService, 'signup'>>;
   let feedback: jasmine.SpyObj<Pick<FeedbackService, 'showError' | 'showComingSoon'>>;
 
-  beforeEach(async () => {
+  async function createWithReturnUrl(returnUrl?: string): Promise<void> {
+    TestBed.resetTestingModule();
     auth = jasmine.createSpyObj('AuthService', ['loginWithGoogle', 'logout']);
     home = jasmine.createSpyObj('HomeService', ['signup']);
     feedback = jasmine.createSpyObj('FeedbackService', ['showError', 'showComingSoon']);
@@ -44,29 +46,50 @@ describe('LoginPage', () => {
       imports: [LoginPage],
       providers: [
         provideRouter([]),
+        AuthIntentService,
         { provide: AuthService, useValue: auth },
         { provide: HomeService, useValue: home },
         { provide: FeedbackService, useValue: feedback },
         { provide: SeoService, useValue: { setNoIndexPage: jasmine.createSpy('setNoIndexPage') } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap(
+                returnUrl ? { returnUrl } : {}
+              ),
+            },
+          },
+        },
       ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
+    spyOn(router, 'navigateByUrl').and.resolveTo(true);
 
     fixture = TestBed.createComponent(LoginPage);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await createWithReturnUrl();
   });
 
-  it('onSkip navigates to /home', () => {
+  afterEach(() => localStorage.removeItem('userId'));
+
+  it('onSkip navigates to /home by default', () => {
     component.onSkip();
-    expect(router.navigate).toHaveBeenCalledWith(['/home']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
   });
 
-  it('onLogin(email) navigates to /login/email', () => {
+  it('onLogin(email) preserves returnUrl query param', async () => {
+    await createWithReturnUrl('/qr/abc');
     component.onLogin('email');
-    expect(router.navigate).toHaveBeenCalledWith(['/login/email']);
+    expect(router.navigate).toHaveBeenCalledWith(['/login/email'], {
+      queryParams: { returnUrl: '/qr/abc' },
+    });
   });
 
   it('onLogin(apple/facebook) shows coming soon without navigating', () => {
@@ -77,20 +100,31 @@ describe('LoginPage', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('googleLogin signs up, stores userId, and navigates home', fakeAsync(() => {
+  it('googleLogin follows validated returnUrl after signup', async () => {
+    await createWithReturnUrl('/artigos/cidade/slug');
     const credential = googleCredential();
     auth.loginWithGoogle.and.resolveTo(credential);
     home.signup.and.returnValue(of(signupUser()));
     spyOn(localStorage, 'setItem');
 
-    void component.googleLogin();
-    tick();
+    await component.googleLogin();
 
     expect(home.signup).toHaveBeenCalledWith(credential);
     expect(localStorage.setItem).toHaveBeenCalledWith('userId', 'user-1');
-    expect(router.navigate).toHaveBeenCalledWith(['/home']);
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/artigos/cidade/slug');
     expect(component.submitting()).toBe(false);
-  }));
+  });
+
+  it('googleLogin rejects open-redirect returnUrl and falls back to /home', async () => {
+    await createWithReturnUrl('https://evil.com');
+    auth.loginWithGoogle.and.resolveTo(googleCredential());
+    home.signup.and.returnValue(of(signupUser()));
+
+    await component.googleLogin();
+
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/home');
+    expect(router.navigateByUrl).not.toHaveBeenCalledWith('https://evil.com');
+  });
 
   it('googleLogin ignores a second call while submitting', fakeAsync(() => {
     let resolveLogin!: (value: UserCredential) => void;
@@ -116,7 +150,7 @@ describe('LoginPage', () => {
     tick();
 
     expect(feedback.showError).toHaveBeenCalledWith(
-      'Não foi possível iniciar sessão com o Google.'
+      'Não foi possível entrar com o Google.'
     );
     expect(home.signup).not.toHaveBeenCalled();
     expect(component.submitting()).toBe(false);
@@ -133,11 +167,22 @@ describe('LoginPage', () => {
     expect(component.submitting()).toBe(false);
   }));
 
+  it('cadastre-se link preserves a validated returnUrl', async () => {
+    await createWithReturnUrl('/qr/abc');
+    const link = fixture.nativeElement.querySelector('a[href^="/signup"]') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/signup?returnUrl=%2Fqr%2Fabc');
+  });
+
+  it('cadastre-se link has no returnUrl when none was provided', () => {
+    const link = fixture.nativeElement.querySelector('a[href^="/signup"]') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/signup');
+  });
+
   it('Pular button calls onSkip and logout', () => {
     auth.logout.and.resolveTo(undefined);
     const skip = fixture.nativeElement.querySelector('.btn-skip') as HTMLButtonElement;
     skip.click();
-    expect(router.navigate).toHaveBeenCalledWith(['/home']);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
     expect(auth.logout).toHaveBeenCalled();
   });
 });

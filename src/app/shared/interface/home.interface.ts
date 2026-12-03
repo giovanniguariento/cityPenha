@@ -41,6 +41,8 @@ export interface Post {
   likesCount?: number;
   onlyVideo?: boolean;
   viewed?: boolean;
+  /** XP concedido na 1ª leitura autenticada (`XP_PER_READ` no backend). */
+  xpPerRead?: number;
   /** Total de views (leituras logadas + anônimas). */
   viewsCount?: number;
   /** Total de comentários + respostas (feed/home). */
@@ -114,6 +116,10 @@ export interface ReadPostResult {
   missions?: MissionApiItem[];
   level?: UserLevel | null;
   rewards?: Reward[];
+  /** Opcional: snapshot de medalhas quando o backend as inclui na resposta de leitura. */
+  badges?: BadgeApiItem[];
+  /** Opcional: progresso de nível quando disponível (usado só para near-miss). */
+  levelProgress?: UserLevelProgressSnapshot | null;
 }
 
 /** POST /post/:id/view — view anônima (sem Bearer). */
@@ -220,6 +226,7 @@ export interface PublicUser {
   coins?: number | null;
   canCreatePosts?: boolean;
   canCreateExperiences?: boolean;
+  canCreateQrCodes?: boolean;
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -251,6 +258,8 @@ export interface UserLevel {
   levelNumber: number;
   minXp: number;
   minCompletedMissions: number;
+  title?: string | null;
+  iconUrl?: string | null;
   /** Presente apenas em GET /user/me; `null` quando não há próximo nível. */
   progressToNextLevel?: UserLevelProgressToNextLevel | null;
 }
@@ -262,6 +271,8 @@ export interface UserLevelProgressSnapshot {
   xp: {
     current: number;
     requiredForNext: number | null;
+    /** Floor XP of the current level band (band-relative bars). */
+    bandMinXp?: number;
   };
   missions: {
     current: number;
@@ -288,6 +299,8 @@ export interface UserMePayload {
   user: PublicUser;
   completedMissionsCount: number;
   daysWithReads: string[];
+  /** Distinct posts read on the current Brazil civil day (Meta do dia). */
+  readsToday?: number;
   missions: MissionApiItem[];
   badges: BadgeApiItem[];
   level: UserLevel | null;
@@ -298,11 +311,30 @@ export interface UserMePayload {
 export interface FrequencyData {
   daysWithReads: string[];
   today: string;
+  /** Distinct posts read on the current Brazil civil day (métrica reads_today). */
+  readsToday?: number;
   /** Sequência canônica do backend (calendário BR, 1 dia de tolerância). */
   currentStreak?: number;
   readToday?: boolean;
   /** Não leu hoje, mas leu ontem: a sequência segue ativa só até o fim de hoje. */
   graceActive?: boolean;
+}
+
+/** Item de GET /user/me/ledger (Extrato de XP e Moedas). */
+export interface UserLedgerItem {
+  id: string;
+  source: string;
+  label: string;
+  xpDelta: number;
+  coinsDelta: number;
+  reason: string;
+  createdAt: string;
+}
+
+/** Conteúdo de `data` em GET /user/me/ledger. */
+export interface UserLedgerPage {
+  items: UserLedgerItem[];
+  nextCursor: string | null;
 }
 
 /** Item em `topics` de GET /discovery (§3.3). */
@@ -408,10 +440,16 @@ export interface MissionApiItem {
   key: string;
   title: string;
   description: string | null;
+  iconUrl?: string | null;
+  category?: string | null;
+  metricKey?: string;
   target: number;
   coinReward: number;
   xpReward: number;
   progress: number;
   completed: boolean;
   completedAt: string | null;
+  isReversible?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
 }

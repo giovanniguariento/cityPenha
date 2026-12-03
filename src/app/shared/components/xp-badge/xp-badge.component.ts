@@ -12,14 +12,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .xp-badge {
       display: inline-flex;
       align-items: center;
-      border: 1px solid #ff1500;
-      border-radius: 20px;
+      border: 1px solid var(--brand-primary, #ff1500);
+      border-radius: var(--radius-pill, 999px);
       padding: 7px 20px;
       font-family: Lato, sans-serif;
       font-weight: 500;
       font-size: 16px;
       line-height: 100%;
-      color: #ff1500;
+      color: var(--brand-primary, #ff1500);
       background: transparent;
       white-space: nowrap;
     }

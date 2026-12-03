@@ -43,6 +43,54 @@
   color: #000000;
 }
 
+.exp-checkin-card {
+  margin: 14px 0 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--elev-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.exp-checkin-card--done {
+  background: var(--success-soft);
+  border-color: transparent;
+}
+
+.exp-checkin-card__status {
+  margin: 0;
+  font-family: Lato, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.exp-checkin-card--done .exp-checkin-card__status {
+  color: var(--success);
+}
+
+.exp-checkin-card__xp {
+  color: var(--brand-primary);
+  font-weight: 700;
+}
+
+.exp-checkin-card__scan {
+  border: none;
+  border-radius: var(--radius-btn);
+  padding: 10px 14px;
+  background: var(--brand-primary);
+  color: var(--brand-foreground);
+  font-family: Lato, sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .exp-detail__section-title {
   margin: 0 0 10px;
   font-family: Lato, sans-serif;

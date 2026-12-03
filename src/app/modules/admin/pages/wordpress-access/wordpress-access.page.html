@@ -33,8 +33,9 @@
           <th>Login WP</th>
           <th>Senha</th>
           <th>Status</th>
-          <th>Postagens</th>
-          <th>Agenda</th>
+          <th class="wp-perm-col">Postagens</th>
+          <th class="wp-perm-col">Agenda</th>
+          <th class="wp-perm-col">QR</th>
           <th class="actions">Ações</th>
         </tr>
       </thead>
@@ -104,13 +105,13 @@
               [class.admin-chip--warn]="item.wordpressId != null && item.credentialsStatus === 'missing'"
               [class.admin-chip--info]="item.wordpressId == null">{{ statusLabel(item) }}</span>
           </td>
-          <td data-label="Postagens">
-            <label class="toggle wp-post-toggle" [class.is-on]="item.canCreatePosts"
+          <td data-label="Postagens" class="wp-perm-col">
+            <label class="toggle wp-post-toggle" [class.is-on]="item.canCreatePosts === true"
               [class.is-busy]="togglingUserId() === item.userId">
               <input
                 type="checkbox"
                 role="switch"
-                [checked]="item.canCreatePosts"
+                [checked]="item.canCreatePosts === true"
                 [disabled]="togglingUserId() === item.userId"
                 [attr.aria-label]="'Permitir postagens para ' + item.name"
                 (change)="toggleCanCreatePosts(item, $any($event.target))"
@@ -119,18 +120,18 @@
                 @if (togglingUserId() === item.userId) {
                 Salvando…
                 } @else {
-                {{ item.canCreatePosts ? 'Liberado' : 'Bloqueado' }}
+                {{ item.canCreatePosts === true ? 'Liberado' : 'Bloqueado' }}
                 }
               </span>
             </label>
           </td>
-          <td data-label="Agenda">
-            <label class="toggle wp-post-toggle" [class.is-on]="item.canCreateExperiences"
+          <td data-label="Agenda" class="wp-perm-col">
+            <label class="toggle wp-post-toggle" [class.is-on]="item.canCreateExperiences === true"
               [class.is-busy]="togglingUserId() === item.userId">
               <input
                 type="checkbox"
                 role="switch"
-                [checked]="item.canCreateExperiences"
+                [checked]="item.canCreateExperiences === true"
                 [disabled]="togglingUserId() === item.userId"
                 [attr.aria-label]="'Permitir Agenda para ' + item.name"
                 (change)="toggleCanCreateExperiences(item, $any($event.target))"
@@ -139,7 +140,27 @@
                 @if (togglingUserId() === item.userId) {
                 Salvando…
                 } @else {
-                {{ item.canCreateExperiences ? 'Liberado' : 'Bloqueado' }}
+                {{ item.canCreateExperiences === true ? 'Liberado' : 'Bloqueado' }}
+                }
+              </span>
+            </label>
+          </td>
+          <td data-label="QR" class="wp-perm-col">
+            <label class="toggle wp-post-toggle" [class.is-on]="item.canCreateQrCodes === true"
+              [class.is-busy]="togglingUserId() === item.userId">
+              <input
+                type="checkbox"
+                role="switch"
+                [checked]="item.canCreateQrCodes === true"
+                [disabled]="togglingUserId() === item.userId"
+                [attr.aria-label]="'Permitir QR Codes para ' + item.name"
+                (change)="toggleCanCreateQrCodes(item, $any($event.target))"
+              />
+              <span class="wp-post-toggle__label" aria-live="polite">
+                @if (togglingUserId() === item.userId) {
+                Salvando…
+                } @else {
+                {{ item.canCreateQrCodes === true ? 'Liberado' : 'Bloqueado' }}
                 }
               </span>
             </label>
@@ -188,6 +209,8 @@
             </button>
             } @else if (item.wordpressId == null) {
             <span class="hint wp-no-link" title="Usuário sem vínculo WordPress">Sem vínculo WP</span>
+            } @else {
+            <span class="hint">—</span>
             }
           </td>
         </tr>

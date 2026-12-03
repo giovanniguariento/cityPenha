@@ -16,7 +16,39 @@ permissions:
   packages: write
 
 jobs:
+  # Gate: the image is only built/pushed (and infra deploy triggered) if the Angular unit
+  # suite passes. Keep these steps in sync with the `unit` job in e2e.yml.
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install frontend deps
+        run: npm ci
+
+      # Karma launches `ChromeHeadless`. ubuntu-latest ships google-chrome; run it through a
+      # wrapper with --no-sandbox because the runner's user namespaces/AppArmor policy can
+      # otherwise abort Chrome with "No usable sandbox".
+      - name: Configure Chrome for Karma (ChromeHeadless)
+        run: |
+          CHROME_REAL="$(command -v google-chrome || command -v google-chrome-stable)"
+          "${CHROME_REAL}" --version
+          printf '#!/usr/bin/env bash\nexec "%s" --no-sandbox --disable-dev-shm-usage "$@"\n' "${CHROME_REAL}" \
+            > "${RUNNER_TEMP}/chrome-karma"
+          chmod +x "${RUNNER_TEMP}/chrome-karma"
+          echo "CHROME_BIN=${RUNNER_TEMP}/chrome-karma" >> "${GITHUB_ENV}"
+
+      - name: Angular unit tests + coverage thresholds (Karma, ChromeHeadless)
+        run: npm run test:unit:ci
+
   build-push:
+    needs: unit-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

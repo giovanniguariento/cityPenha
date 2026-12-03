@@ -38,7 +38,7 @@ const HOME_STEPS: OnboardingStep[] = [
     element: '[data-tour="feed-xp"]',
     title: 'Leia e ganhe XP',
     description:
-      'Cada notícia lida até o fim vale +10 XP na primeira leitura. É assim que você evolui no site.',
+      'Cada notícia lida até o fim dá XP na primeira leitura — o valor aparece no card da matéria. É assim que você evolui no site.',
     side: 'bottom',
     align: 'start',
   },
@@ -47,9 +47,18 @@ const HOME_STEPS: OnboardingStep[] = [
     element: '[data-tour="header-frequency"]',
     title: 'Mantenha a frequência',
     description:
-      'Volte e leia todos os dias para manter sua sequência. O raio mostra o seu calendário de leitura.',
+      'Volte e leia todos os dias para manter sua sequência. O ícone de sequência mostra o seu calendário de leitura.',
     side: 'bottom',
     align: 'end',
+  },
+  {
+    route: '/home',
+    element: '[data-tour="nav-qr"]',
+    title: 'Check-in com QR',
+    description:
+      'Em eventos, escaneie o QR code para fazer check-in e ganhar XP e moedas.',
+    side: 'top',
+    align: 'center',
   },
   {
     route: '/home',
@@ -91,15 +100,15 @@ const ANONYMOUS_ACCOUNT_STEP: OnboardingStep = {
   route: '/home',
   title: 'Crie sua conta para pontuar',
   description:
-    'Você pode navegar sem login, mas só ganha XP, moedas, missões e medalhas com uma conta. Elas poderão ser trocadas por benefícios e descontos reais.',
+    'Você pode navegar sem login, mas só ganha XP, moedas, missões e medalhas com uma conta. Acumule moedas hoje para trocar por benefícios de comércios locais em breve.',
   align: 'center',
   finishBtnText: 'Criar conta',
 };
 
 /**
  * Monta a lista de passos conforme o estado de login e o contexto do feed.
- * Anônimo: 4 destaques na home + CTA de conta.
- * Logado: 4 destaques na home + nível, missões e (se houver) um artigo real.
+ * Anônimo: destaques na home + CTA de conta.
+ * Logado: destaques na home + nível, missões e (se houver) um artigo real.
  */
 export function buildOnboardingSteps(
   isLoggedIn: boolean,

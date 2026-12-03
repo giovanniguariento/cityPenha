@@ -1,0 +1,78 @@
+<div class="mine-list" (click)="closeMenu()">
+  <header class="mine-list__top">
+    <a routerLink="/profile" class="mine-list__icon-btn" aria-label="Voltar">
+      <img src="assets/back-dark.svg" alt="" width="24" height="24" />
+    </a>
+    <h1 class="mine-list__title">Meus QR Codes</h1>
+    <img class="mine-list__logo" [src]="logoUrl" alt="" width="96" height="32" />
+    <a routerLink="/criar-qr-code" class="mine-list__icon-btn mine-list__new" aria-label="Novo QR Code">
+      <span class="material-icons" aria-hidden="true">add</span>
+    </a>
+  </header>
+
+  <main class="mine-list__body">
+    @if (loading()) {
+    <ul class="mine-list__list" aria-busy="true">
+      @for (_ of [1, 2, 3]; track $index) {
+      <li class="mine-list__card--skeleton" aria-hidden="true">
+        <div class="mine-list__thumb--skeleton"></div>
+        <div class="mine-list__skel-meta">
+          <div class="mine-list__skel-line"></div>
+          <div class="mine-list__skel-line mine-list__skel-line--short"></div>
+        </div>
+      </li>
+      }
+    </ul>
+    } @else if (error()) {
+    <p class="mine-list__state mine-list__state--error">{{ error() }}</p>
+    <button type="button" class="mine-list__cta" (click)="retry()">Tentar novamente</button>
+    } @else if (items().length === 0) {
+    <div class="mine-list__empty">
+      <p>Você ainda não criou nenhum QR Code.</p>
+      <a routerLink="/criar-qr-code" class="mine-list__cta">Criar QR Code</a>
+    </div>
+    } @else {
+    <ul class="mine-list__list">
+      @for (item of items(); track item.id) {
+      <li
+        app-mine-list-card
+        [title]="item.label"
+        [thumbnailUrl]="thumbFor(item)"
+        [subtitleParts]="subtitleFor(item)"
+        [excerpt]="item.experience?.title || null"
+        [busy]="busyId() === item.id"
+        [menuOpen]="openMenuId() === item.id"
+        [deleteDisabled]="busyId() === item.id || item.status === 'revoked'"
+        [showDownload]="true"
+        (open)="viewFlyer(item)"
+        (download)="downloadFlyer(item)"
+        (edit)="editItem(item)"
+        (remove)="confirmRevoke(item)"
+        (menuToggle)="toggleMenu(item.id, $event)"
+      ></li>
+      }
+    </ul>
+    }
+  </main>
+
+  @if (previewDataUrl(); as url) {
+  <div class="qr-preview" role="dialog" aria-modal="true" aria-label="Pré-visualização do QR">
+    <button type="button" class="qr-preview__backdrop" (click)="closePreview()" aria-label="Fechar"></button>
+    <div class="qr-preview__card">
+      <h2>{{ previewLabel() }}</h2>
+      <img [src]="url" alt="Flyer do QR Code" />
+      <div class="qr-preview__actions">
+        <button type="button" class="btn-secondary" (click)="closePreview()">Fechar</button>
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="downloading()"
+          (click)="downloadPreview()"
+        >
+          @if (downloading()) { Salvando… } @else { Baixar }
+        </button>
+      </div>
+    </div>
+  </div>
+  }
+</div>

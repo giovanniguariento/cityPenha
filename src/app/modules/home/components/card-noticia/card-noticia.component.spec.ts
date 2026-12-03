@@ -5,8 +5,8 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { Category, Post } from '../../../../shared/interface/home.interface';
 import { LoginRequiredDialogComponent } from '../../../../shared/components/login-required-dialog/login-required-dialog.component';
+import { CelebrationService } from '../../../../shared/services/celebration.service';
 import { FeedbackService } from '../../../../shared/services/feedback.service';
-import { MissionFeedbackService } from '../../../../shared/services/mission-feedback.service';
 import { HomeService } from '../../services/home.service';
 import { CardNoticiaComponent } from './card-noticia.component';
 
@@ -34,10 +34,10 @@ describe('CardNoticiaComponent', () => {
     Pick<HomeService, 'getDefaultSavedFolderId' | 'addPostToFolder' | 'removePostFromFolder'>
   >;
   let feedback: jasmine.SpyObj<Pick<FeedbackService, 'showError' | 'showSuccess' | 'showComingSoon'>>;
-  let missionFeedback: jasmine.SpyObj<Pick<MissionFeedbackService, 'handleMissionsUpdate'>>;
+  let celebration: jasmine.SpyObj<Pick<CelebrationService, 'celebrateWrite'>>;
   let currentUser: { uid: string } | null;
 
-  async function setup(user: { uid: string } | null): Promise<void> {
+  async function setup(user: { uid: string } | null, initial: Post = post()): Promise<void> {
     currentUser = user;
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
@@ -51,7 +51,7 @@ describe('CardNoticiaComponent', () => {
       'showSuccess',
       'showComingSoon',
     ]);
-    missionFeedback = jasmine.createSpyObj('MissionFeedbackService', ['handleMissionsUpdate']);
+    celebration = jasmine.createSpyObj('CelebrationService', ['celebrateWrite']);
     home.getDefaultSavedFolderId.and.returnValue(of('folder-saved'));
 
     await TestBed.configureTestingModule({
@@ -69,13 +69,13 @@ describe('CardNoticiaComponent', () => {
         { provide: MatDialog, useValue: dialog },
         { provide: HomeService, useValue: home },
         { provide: FeedbackService, useValue: feedback },
-        { provide: MissionFeedbackService, useValue: missionFeedback },
+        { provide: CelebrationService, useValue: celebration },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CardNoticiaComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('post', post());
+    fixture.componentRef.setInput('post', initial);
     fixture.detectChanges();
   }
 
@@ -95,7 +95,10 @@ describe('CardNoticiaComponent', () => {
     expect(dialog.open).toHaveBeenCalledWith(
       LoginRequiredDialogComponent,
       jasmine.objectContaining({
-        data: jasmine.objectContaining({ postId: 101, actionLabel: 'salvar esta notícia' }),
+        data: jasmine.objectContaining({
+          action: 'save',
+          pendingAction: { type: 'save', postId: 101 },
+        }),
       })
     );
     expect(home.addPostToFolder).not.toHaveBeenCalled();
@@ -128,7 +131,7 @@ describe('CardNoticiaComponent', () => {
     expect(component.bookmarked()).toBe(true);
     expect(home.addPostToFolder).toHaveBeenCalledWith('folder-saved', 101);
     expect(feedback.showSuccess).toHaveBeenCalledWith('Artigo salvo na sua biblioteca.');
-    expect(missionFeedback.handleMissionsUpdate).toHaveBeenCalled();
+    expect(celebration.celebrateWrite).toHaveBeenCalled();
     expect(component.post.savedFolderIds).toContain('folder-saved');
   });
 
@@ -160,5 +163,35 @@ describe('CardNoticiaComponent', () => {
     expect(component.menuOpen()).toBe(true);
     component.closeMenu();
     expect(component.menuOpen()).toBe(false);
+  });
+
+  describe('XP tag', () => {
+    function xpText(): string {
+      return (fixture.nativeElement.querySelector('[data-tour="feed-xp"]')?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    it('shows "✓ Lido · XP ganho" (not +10 XP) for a viewed post', async () => {
+      await setup({ uid: 'u1' }, post({ viewed: true }));
+      expect(xpText()).toBe('✓ Lido · XP ganho');
+      expect(xpText()).not.toContain('+10 XP');
+    });
+
+    it('shows the default +10 XP for an unread post', async () => {
+      await setup({ uid: 'u1' }, post({ viewed: false }));
+      expect(xpText()).toBe('+10 XP');
+    });
+
+    it('shows the post xpPerRead for an unread post', async () => {
+      await setup({ uid: 'u1' }, post({ xpPerRead: 25 }));
+      expect(xpText()).toBe('+25 XP');
+    });
+
+    it('shows "✓ Lido · XP ganho" for a viewed ad', async () => {
+      await setup({ uid: 'u1' }, post({ viewed: true, type: 'anuncio' }));
+      expect(xpText()).toBe('✓ Lido · XP ganho');
+      expect(xpText()).not.toContain('+10 XP');
+    });
   });
 });

@@ -3,9 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { User, UserCredential } from '@angular/fire/auth';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../shared/services/auth.service';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
 import { FeedbackService } from '../../shared/services/feedback.service';
 import { SeoService } from '../../shared/services/seo.service';
 import { SignupPage } from './signup.page';
@@ -40,7 +41,9 @@ describe('SignupPage', () => {
     acceptTerms: true,
   };
 
-  beforeEach(async () => {
+  async function create(returnUrl?: string): Promise<void> {
+    TestBed.resetTestingModule();
+    localStorage.removeItem('userId');
     auth = jasmine.createSpyObj('AuthService', ['signUpWithEmail']);
     feedback = jasmine.createSpyObj('FeedbackService', ['showError', 'showSuccess']);
 
@@ -50,19 +53,33 @@ describe('SignupPage', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        AuthIntentService,
         { provide: AuthService, useValue: auth },
         { provide: FeedbackService, useValue: feedback },
         { provide: SeoService, useValue: { setNoIndexPage: jasmine.createSpy('setNoIndexPage') } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}),
+            },
+          },
+        },
       ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
+    spyOn(router, 'navigateByUrl').and.resolveTo(true);
     httpMock = TestBed.inject(HttpTestingController);
 
     fixture = TestBed.createComponent(SignupPage);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await create();
   });
 
   /** OnPush: form state changes don't mark the view dirty on their own. */
@@ -72,8 +89,8 @@ describe('SignupPage', () => {
   }
 
   afterEach(() => {
-    httpMock.verify();
     localStorage.removeItem('userId');
+    httpMock.verify();
   });
 
   describe('validation', () => {
@@ -155,9 +172,49 @@ describe('SignupPage', () => {
 
     expect(localStorage.getItem('userId')).toBe('user-1');
     expect(feedback.showSuccess).toHaveBeenCalledOnceWith('Conta criada com sucesso!');
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/home']);
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/home');
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(component.submitting()).toBe(false);
   }));
+
+  it('follows a validated returnUrl after signup instead of /home', async () => {
+    await create('/qr/abc123');
+    auth.signUpWithEmail.and.resolveTo(signupCredential());
+    component.form.setValue(validForm);
+
+    await component.onSubmit();
+    httpMock
+      .expectOne(SIGNUP_URL)
+      .flush({ data: { id: 'user-1', email: 'alice@test.com', name: 'Alice' } });
+
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/qr/abc123');
+  });
+
+  it('rejects an open-redirect returnUrl after signup and falls back to /home', async () => {
+    await create('https://evil.com');
+    auth.signUpWithEmail.and.resolveTo(signupCredential());
+    component.form.setValue(validForm);
+
+    await component.onSubmit();
+    httpMock
+      .expectOne(SIGNUP_URL)
+      .flush({ data: { id: 'user-1', email: 'alice@test.com', name: 'Alice' } });
+
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/home');
+  });
+
+  it('goBack goes to /login without query params when there is no returnUrl', () => {
+    component.goBack();
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/login'], { queryParams: {} });
+  });
+
+  it('goBack preserves a validated returnUrl', async () => {
+    await create('/qr/abc123');
+    component.goBack();
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/login'], {
+      queryParams: { returnUrl: '/qr/abc123' },
+    });
+  });
 
   it('ignores a second submit while the first is still in flight', fakeAsync(() => {
     auth.signUpWithEmail.and.returnValue(new Promise<UserCredential>(() => undefined));

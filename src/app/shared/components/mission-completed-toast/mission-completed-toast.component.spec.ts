@@ -22,8 +22,12 @@ describe('MissionCompletedToastComponent', () => {
     expect(el.querySelector('.toast-root')?.getAttribute('role')).toBe('status');
     expect(el.textContent).toContain('Missão concluída!');
     expect(el.textContent).toContain('Ler 1 post');
-    expect(el.textContent).not.toContain('moedas');
-    expect(el.textContent).not.toContain('XP');
+    // Zero rewards: no numeric reward chips (hint may still mention XP/moedas vocabulary).
+    expect(el.textContent).not.toContain('+0');
+    expect(el.querySelector('.rewards')).toBeNull();
+    expect(el.textContent).toContain('XP e moedas');
+    expect(el.querySelector('[data-testid="mission-completed-icon"]')).toBeTruthy();
+    expect(el.textContent).not.toContain('🏆');
   });
 
   it('hasRewards is true when coins or XP > 0', async () => {

@@ -41,6 +41,9 @@
   @if (menuOpen()) {
   <div class="mine-card__menu" role="menu">
     <button type="button" role="menuitem" (click)="open.emit()">Ver</button>
+    @if (showDownload()) {
+    <button type="button" role="menuitem" (click)="download.emit()">Baixar</button>
+    }
     <button type="button" role="menuitem" (click)="edit.emit()">Editar</button>
     <button
       type="button"

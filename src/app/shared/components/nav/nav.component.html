@@ -1,26 +1,52 @@
-<div class="container">
-  <div class="button-container" routerLink="/home" [class.selected]="currentPath().includes('home')">
-    <img [src]="currentPath().includes('home') ? 'assets/home-filled.svg' : 'assets/home.svg'" alt="">
-    <span>inicio</span>
-  </div>
-  <div class="button-container button-radius-right" routerLink="/discovery"
-    [class.selected]="isDiscoverActive()">
-    <img [src]="isDiscoverActive() ? 'assets/search-filled.svg' : 'assets/search.svg'" alt="">
-    <span>descubra</span>
-  </div>
+<nav class="container" aria-label="Navegação principal">
+  <a
+    class="button-container"
+    routerLink="/home"
+    routerLinkActive="selected"
+    [routerLinkActiveOptions]="{ exact: false }"
+    ariaCurrentWhenActive="page"
+  >
+    <img [src]="currentPath().includes('home') ? 'assets/home-filled.svg' : 'assets/home.svg'" alt="" />
+    <span>Início</span>
+  </a>
+  <a
+    class="button-container button-radius-right"
+    routerLink="/discovery"
+    routerLinkActive="selected"
+    [class.selected]="isDiscoverActive()"
+    ariaCurrentWhenActive="page"
+  >
+    <img [src]="isDiscoverActive() ? 'assets/search-filled.svg' : 'assets/search.svg'" alt="" />
+    <span>Explorar</span>
+  </a>
   <div class="container-center">
-    <button type="button" class="button-center" aria-label="QR Code" (click)="onQrCodeClick()">
-      <img src="assets/qrcode.svg" alt="">
+    <button
+      type="button"
+      class="button-center"
+      data-tour="nav-qr"
+      aria-label="Escanear QR Code"
+      (click)="onQrCodeClick()"
+    >
+      <img src="assets/qrcode.svg" alt="" />
     </button>
   </div>
-  <div class="button-container button-radius-left" routerLink="/favorites"
-    [class.selected]="currentPath().includes('favorites')">
-    <img [src]="currentPath().includes('favorites') ? 'assets/bookmark-filled.svg' : 'assets/bookmark.svg'" alt="">
-    <span>biblioteca</span>
-  </div>
-  <div class="button-container" data-tour="nav-profile" routerLink="/profile"
-    [class.selected]="currentPath().includes('profile')">
-    <img class="profile" referrerpolicy="no-referrer" [src]="photoURL() || 'assets/profile.svg'" alt="">
-    <span>perfil</span>
-  </div>
-</div>
+  <a
+    class="button-container button-radius-left"
+    routerLink="/favorites"
+    routerLinkActive="selected"
+    ariaCurrentWhenActive="page"
+  >
+    <img [src]="currentPath().includes('favorites') ? 'assets/bookmark-filled.svg' : 'assets/bookmark.svg'" alt="" />
+    <span>Salvos</span>
+  </a>
+  <a
+    class="button-container"
+    data-tour="nav-profile"
+    routerLink="/profile"
+    routerLinkActive="selected"
+    ariaCurrentWhenActive="page"
+  >
+    <img class="profile" referrerpolicy="no-referrer" [src]="photoURL() || 'assets/profile.svg'" alt="" />
+    <span>Perfil</span>
+  </a>
+</nav>

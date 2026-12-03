@@ -1,4 +1,4 @@
-import { PLATFORM_ID } from '@angular/core';
+import { Component, PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
@@ -7,8 +7,12 @@ import { FrequencyData } from '../../shared/interface/home.interface';
 import { AuthService } from '../../shared/services/auth.service';
 import { FeedbackService } from '../../shared/services/feedback.service';
 import { SeoService } from '../../shared/services/seo.service';
+import { NavComponent } from '../../shared/components/nav/nav.component';
 import { HomeService } from '../home/services/home.service';
 import { FrequenciaPage } from './frequencia.page';
+
+@Component({ selector: 'app-nav', standalone: true, template: '<nav data-testid="app-nav"></nav>' })
+class NavStub {}
 
 describe('FrequenciaPage (P0-08 canonical streak)', () => {
   let fixture: ComponentFixture<FrequenciaPage>;
@@ -42,7 +46,33 @@ describe('FrequenciaPage (P0-08 canonical streak)', () => {
       providers: [
         provideRouter([]),
         { provide: PLATFORM_ID, useValue: 'browser' },
-        { provide: HomeService, useValue: { getFrequency } },
+        {
+          provide: HomeService,
+          useValue: {
+            getFrequency,
+            getResourcesHome: () =>
+              of({
+                categories: [],
+                carousel: [
+                  {
+                    id: 9,
+                    slug: 'unread',
+                    title: 'Unread',
+                    author: { name: 'A', avatarUrl: '' },
+                    tags: [],
+                    readingTime: 2,
+                    image: '',
+                    categories: [1],
+                    categoryName: 'Geral',
+                    categorySlug: 'geral',
+                    viewed: false,
+                    xpPerRead: 10,
+                  },
+                ],
+              }),
+            getGamificationRules: () => of({ xpPerRead: 10, xpPerComment: 1, xpPerExperienceComment: 1 }),
+          },
+        },
         { provide: AuthService, useValue: { user$: of({ uid: 'firebase-user-1' }) } },
         { provide: MatDialog, useValue: jasmine.createSpyObj<MatDialog>('MatDialog', ['open']) },
         {
@@ -54,7 +84,47 @@ describe('FrequenciaPage (P0-08 canonical streak)', () => {
           useValue: jasmine.createSpyObj<FeedbackService>('FeedbackService', ['showSuccess', 'showError']),
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(FrequenciaPage, {
+        remove: { imports: [NavComponent] },
+        add: { imports: [NavStub] },
+      })
+      .compileComponents();
+  });
+
+  it('renders bottom nav and Meta do dia pending CTA to an unread article', async () => {
+    const el = await render({
+      daysWithReads: ['2026-11-28'],
+      today: '2026-11-29',
+      readsToday: 0,
+      currentStreak: 3,
+      readToday: false,
+      graceActive: true,
+    });
+
+    expect(el.querySelector('[data-testid="app-nav"]')).not.toBeNull();
+    expect(el.querySelector('.frequencia-page app-nav')).toBeNull();
+    const goal = el.querySelector('[data-testid="frequency-daily-goal"]');
+    expect(goal?.textContent).toContain('Leia 1 matéria hoje para manter sua sequência');
+    const cta = el.querySelector('[data-testid="frequency-daily-goal-cta"]') as HTMLAnchorElement | null;
+    expect(cta).not.toBeNull();
+    expect(cta?.getAttribute('href') || component.dailyGoalCtaLink()).toContain('unread');
+  });
+
+  it('shows Meta do dia completed when readsToday >= 1', async () => {
+    const el = await render({
+      daysWithReads: ['2026-11-29'],
+      today: '2026-11-29',
+      readsToday: 1,
+      currentStreak: 1,
+      readToday: true,
+      graceActive: false,
+    });
+
+    expect(el.querySelector('[data-testid="frequency-daily-goal"]')?.textContent).toContain(
+      'Meta de leitura de hoje concluída'
+    );
+    expect(el.querySelector('[data-testid="frequency-daily-goal-cta"]')).toBeNull();
   });
 
   it('Sunday morning after a Thu–Sat streak shows the API streak and the grace hint (never "00")', async () => {

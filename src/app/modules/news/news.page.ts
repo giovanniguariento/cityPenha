@@ -22,12 +22,25 @@ import {
   readXpToastPoints,
   shouldShowReadXpToastAfterWrite,
 } from '../../shared/utils/write-xp-feedback';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
 import { FeedbackService } from '../../shared/services/feedback.service';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LoginRequiredDialogComponent } from '../../shared/components/login-required-dialog/login-required-dialog.component';
-import { ReadRewardToastComponent } from '../../shared/components/read-reward-toast/read-reward-toast.component';
+import { CelebrationService } from '../../shared/services/celebration.service';
 import { MissionFeedbackService } from '../../shared/services/mission-feedback.service';
+import { AuthService } from '../../shared/services/auth.service';
+import { GamificationStateService } from '../../shared/services/gamification-state.service';
+import { NearMissNudge, pickNearMissNudge } from '../../shared/utils/near-miss-nudge';
+import {
+  clearAnonymousMissedXp,
+  dismissArticleCoachMark,
+  hasDismissedArticleCoachMark,
+  hasShownAnonymousLoginModalThisSession,
+  markAnonymousLoginModalShown,
+  recordAnonymousArticleFinished,
+} from '../../shared/utils/anonymous-missed-xp';
+import { computeCurrentStreakFromDays } from '../../shared/utils/streak-from-days';
 import { DecodeHtmlEntitiesPipe } from '../../shared/pipes/decode-html-entities.pipe';
 import { NewsSkeletonComponent } from '../../shared/components/news-skeleton/news-skeleton.component';
 import { Auth } from '@angular/fire/auth';
@@ -46,6 +59,12 @@ import {
   prepareWatchPageMediaHtml,
 } from '../../shared/utils/extract-post-video';
 import { articleWordCount, hasEnoughContentForAds } from '../../shared/utils/article-word-count';
+import {
+  classifyPostContent,
+  ensureYoutubeEmbedJsApi,
+  type PostContentType,
+} from '../../shared/utils/classify-post-content';
+import { VideoWatchTracker } from '../../shared/utils/video-watch-tracker';
 import { AdsenseLoaderService } from '../../shared/services/adsense-loader.service';
 import { AdsenseUnitComponent } from '../../shared/components/adsense-unit/adsense-unit.component';
 
@@ -56,7 +75,6 @@ import { AdsenseUnitComponent } from '../../shared/components/adsense-unit/adsen
     CommonModule,
     LoginRequiredDialogComponent,
     MatSnackBarModule,
-    ReadRewardToastComponent,
     DecodeHtmlEntitiesPipe,
     NewsSkeletonComponent,
     CommentsSectionComponent,
@@ -64,7 +82,7 @@ import { AdsenseUnitComponent } from '../../shared/components/adsense-unit/adsen
     AdsenseUnitComponent,
   ],
   templateUrl: './news.page.html',
-  styleUrl: './news.page.scss',
+  styleUrls: ['./news.page.scss', './news.page.cards.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   animations: [
     trigger('floatingNav', [
@@ -132,19 +150,68 @@ export class NewsPageComponent extends Destroyable {
   private readonly snackBar = inject(MatSnackBar);
   private readonly feedback = inject(FeedbackService);
   private readonly missionFeedback = inject(MissionFeedbackService);
+  private readonly celebration = inject(CelebrationService);
+  private readonly authIntent = inject(AuthIntentService);
   private readonly auth = inject(Auth);
+  private readonly authService = inject(AuthService);
+  private readonly gamification = inject(GamificationStateService);
   private dialogOpen = false;
   private firstRenderAt = 0;
+  private articleEndObserver: IntersectionObserver | null = null;
+  private dwellTimer: ReturnType<typeof setTimeout> | null = null;
+  private articleEndReachedForPost = new Set<number>();
+  private videoWatchTracker: VideoWatchTracker | null = null;
+  /**
+   * Read-XP content shape for the loaded post.
+   * `article` keeps sentinel + dwell; `video` requires watch threshold;
+   * `mixed` accepts whichever completes first.
+   */
+  readonly postContentType = signal<PostContentType>('article');
   readonly likePending = signal(false);
   readonly savePending = signal(false);
   readonly loadingPost = signal(true);
   readonly loadError = signal<string | null>(null);
+  readonly showAlreadyReadChip = computed(
+    () => Boolean(this.news()?.viewed) && Boolean(this.auth.currentUser)
+  );
   /** Compact back/share bar when the hero header is off-screen. */
   readonly floatingNavVisible = signal(false);
   /** True once the reader has scrolled past the hero into article content. */
   readonly articleContentStarted = signal(false);
   /** Brief "thank you" line after the user likes (auto-dismiss). */
   readonly likeFeedbackThankYou = signal(false);
+
+  /** P1-10: coach-mark dismissed (persisted in localStorage; browser-only). */
+  private readonly coachMarkDismissed = signal(
+    !isPlatformBrowser(this.platformId) || hasDismissedArticleCoachMark()
+  );
+  /** True once the end-of-article sentinel fired for the current post. */
+  readonly articleFinished = signal(false);
+  readonly coachMarkVisible = computed(
+    () =>
+      isPlatformBrowser(this.platformId) &&
+      !this.coachMarkDismissed() &&
+      !this.articleFinished() &&
+      Boolean(this.news()) &&
+      !this.news()?.viewed
+  );
+  readonly xpPerRead = computed(() => this.news()?.xpPerRead ?? 10);
+
+  /** P1-11: unique anonymous XP missed on the Brazil civil day. */
+  readonly missedXpToday = signal(0);
+  /** True when the current anonymous finish opened the once-per-session login modal. */
+  readonly showLoginModalOnce = signal(false);
+  private readonly anonymousFinished = signal(false);
+  /** Inline "XP perdido" card — only after the session modal was already used. */
+  readonly showMissedXpCard = computed(
+    () =>
+      this.anonymousFinished() &&
+      !this.showLoginModalOnce() &&
+      this.missedXpToday() > 0
+  );
+
+  /** P1-04: near-miss card after an authenticated read. */
+  readonly nearMissNudge = signal<NearMissNudge | null>(null);
   /** Browser `setTimeout` id (number); avoids Node `Timeout` vs DOM mismatch in typings. */
   private likeThankYouClearTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -166,6 +233,16 @@ export class NewsPageComponent extends Destroyable {
       this.updateReadingProgress();
     });
 
+    // Once authenticated, the anonymous "XP perdido" counter no longer applies.
+    this.authService.user$.pipe(takeUntil(this.destroy$)).subscribe((u) => {
+      if (u) {
+        clearAnonymousMissedXp();
+        this.missedXpToday.set(0);
+        this.anonymousFinished.set(false);
+        this.showLoginModalOnce.set(false);
+      }
+    });
+
     this.activatedRoute.params
       .pipe(
         tap(() => {
@@ -176,9 +253,15 @@ export class NewsPageComponent extends Destroyable {
           this.articleContentStarted.set(false);
           this.clearLikeThankYouTimer();
           this.likeFeedbackThankYou.set(false);
+          this.articleFinished.set(false);
+          this.anonymousFinished.set(false);
+          this.showLoginModalOnce.set(false);
+          this.nearMissNudge.set(null);
           this.viewsCount.set(0);
           this.contentWordCount.set(0);
           this.showAds.set(false);
+          this.postContentType.set('article');
+          this.teardownVideoWatchTracking();
           this.resetWatchMediaAspect();
         }),
         switchMap((params) =>
@@ -209,16 +292,30 @@ export class NewsPageComponent extends Destroyable {
               ? prepareWatchPageMediaHtml(rawContent, videoMeta?.thumbnailUrl)
               : rawContent;
 
-          const words = articleWordCount(preparedContent || rawContent);
+          const ytOrigin =
+            isPlatformBrowser(this.platformId) && typeof window !== 'undefined'
+              ? window.location.origin
+              : undefined;
+          const contentForRender = ensureYoutubeEmbedJsApi(
+            preparedContent || rawContent,
+            ytOrigin
+          );
+
+          const classification = classifyPostContent(contentForRender || preparedContent || rawContent);
+          this.postContentType.set(classification.type);
+
+          const words = articleWordCount(contentForRender || preparedContent || rawContent);
           this.contentWordCount.set(words);
-          const enoughForAds = hasEnoughContentForAds(preparedContent || rawContent);
+          const enoughForAds = hasEnoughContentForAds(
+            contentForRender || preparedContent || rawContent
+          );
           this.showAds.set(enoughForAds);
 
           const resumeHtml = typeof post.resume === 'string' ? post.resume : '';
           const sanitizedPost: PostDetail = {
             ...post,
-            content: preparedContent
-              ? this.sanitizer.bypassSecurityTrustHtml(sanitizeWordpressHtml(preparedContent))
+            content: contentForRender
+              ? this.sanitizer.bypassSecurityTrustHtml(sanitizeWordpressHtml(contentForRender))
               : post.content,
             resume: resumeHtml
               ? this.sanitizer.bypassSecurityTrustHtml(sanitizeWordpressHtml(resumeHtml))
@@ -262,6 +359,9 @@ export class NewsPageComponent extends Destroyable {
           if (isPlatformBrowser(this.platformId)) {
             setTimeout(() => {
               this.updateReadingProgress();
+              this.setupArticleEndTracking();
+              this.setupVideoWatchTracking();
+              this.maybeReplayPendingAction(sanitizedPost);
               if (post.onlyVideo) {
                 this.bindWatchVideoAspectListener();
               }
@@ -295,6 +395,8 @@ export class NewsPageComponent extends Destroyable {
         window.removeEventListener('scroll', this.scrollHandler);
       }
     }
+    this.teardownArticleEndTracking();
+    this.teardownVideoWatchTracking();
     this.unbindWatchVideoAspectListener();
     this.clearLikeThankYouTimer();
     this.seoService.resetToDefault();
@@ -357,49 +459,174 @@ export class NewsPageComponent extends Destroyable {
   }
 
   /**
-   * Compute reading progress based on document scroll position and height.
-   * Called on scroll and after content is rendered to ensure an accurate initial value.
+   * Progress bar is scoped to `.article-body` (not comments/footer).
+   * Mark-as-read is driven by the article-end sentinel / dwell fallback.
    */
   private updateReadingProgress(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
     const winScroll = (window.pageYOffset ?? document.documentElement.scrollTop ?? document.body.scrollTop ?? 0) as number;
-    const doc = document.documentElement;
-    const height = doc.scrollHeight - doc.clientHeight;
+    const post = this.news();
 
-    let scrolled = 0;
-    // If there's no overflow (content fits viewport) consider it fully read.
-    if (height <= 0) {
-      scrolled = 100;
-    } else {
-      scrolled = (winScroll / height) * 100;
-      if (height - winScroll <= 60) {
-        scrolled = 100;
-      }
+    const body = this.host.nativeElement.querySelector('.article-body') as HTMLElement | null;
+    let scrolled = this.readingTime();
+    if (body) {
+      const rect = body.getBoundingClientRect();
+      const bodyTop = winScroll + rect.top;
+      const bodyHeight = Math.max(body.offsetHeight, 1);
+      const viewportBottom = winScroll + window.innerHeight;
+      const progressed = Math.max(0, viewportBottom - bodyTop);
+      scrolled = Math.min(100, Math.max(0, (progressed / bodyHeight) * 100));
+    } else if (post?.onlyVideo) {
+      // Watch pages: keep a coarse progress from viewport scroll until sentinel fires.
+      const doc = document.documentElement;
+      const height = doc.scrollHeight - doc.clientHeight;
+      scrolled = height <= 0 ? 100 : Math.min(100, Math.max(0, (winScroll / height) * 100));
     }
 
+    // Never drop below 100 once the article-end sentinel has fired.
+    if (post && this.articleEndReachedForPost.has(post.id)) {
+      scrolled = 100;
+    }
     this.readingTime.set(Math.min(100, Math.max(0, scrolled)));
 
-    const post = this.news();
     const scrollThreshold = post?.onlyVideo
       ? 100
       : Math.max(120, Math.round(window.innerHeight * 0.47));
     this.floatingNavVisible.set(Boolean(post) && winScroll >= scrollThreshold);
     this.articleContentStarted.set(Boolean(post) && winScroll >= scrollThreshold);
+  }
 
-    if (this.readingTime() >= 100) {
-      if (post && !this.readAttemptedForPost.has(post.id)) {
-        // avoid immediately triggering on initial render when content fits viewport
-        const winScroll = (window.pageYOffset ?? document.documentElement.scrollTop ?? document.body.scrollTop ?? 0) as number;
-        const TIME_THRESHOLD_MS = 700;
-        const sinceRender = Date.now() - (this.firstRenderAt || 0);
-        // require either the user has scrolled, or a brief time has passed since render
-        if (winScroll > 0 || sinceRender > TIME_THRESHOLD_MS) {
-          this.readAttemptedForPost.add(post.id);
-          this.tryMarkAsRead();
-        }
+  private setupArticleEndTracking(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.teardownArticleEndTracking();
+
+    const contentType = this.postContentType();
+    const sentinel = this.host.nativeElement.querySelector(
+      '[data-article-end-sentinel]'
+    ) as HTMLElement | null;
+
+    if (sentinel && typeof IntersectionObserver !== 'undefined') {
+      this.articleEndObserver = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          // Video-only posts must not complete via scroll / sentinel — watch threshold only.
+          if (this.postContentType() === 'video') {
+            this.readingTime.set(100);
+            return;
+          }
+          this.onArticleEndReached();
+        },
+        { threshold: 0, rootMargin: '0px' }
+      );
+      this.articleEndObserver.observe(sentinel);
+    }
+
+    // Already-read: keep IO for progress UI, skip dwell that only exists to mark a first read.
+    if (this.news()?.viewed) {
+      return;
+    }
+
+    // Video-only: no 1.5s no-scroll dwell shortcut — XP comes from VideoWatchTracker.
+    if (contentType === 'video') {
+      return;
+    }
+
+    // Short / no-scroll posts: one-shot dwell fallback (~1.5s).
+    this.dwellTimer = setTimeout(() => {
+      this.dwellTimer = null;
+      if (this.postContentType() === 'video') {
+        return;
       }
+      const el = this.host.nativeElement.querySelector(
+        '[data-article-end-sentinel]'
+      ) as HTMLElement | null;
+      if (!el) {
+        this.onArticleEndReached();
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      const visible = rect.top < window.innerHeight && rect.bottom > 0;
+      if (visible) {
+        this.onArticleEndReached();
+      }
+    }, 1500);
+  }
+
+  private teardownArticleEndTracking(): void {
+    if (this.articleEndObserver) {
+      this.articleEndObserver.disconnect();
+      this.articleEndObserver = null;
+    }
+    if (this.dwellTimer) {
+      clearTimeout(this.dwellTimer);
+      this.dwellTimer = null;
+    }
+  }
+
+  /**
+   * Starts anti-scrub watch tracking for `video` / `mixed` posts.
+   * YouTube iframe_api is loaded only when a YouTube embed is present.
+   */
+  private setupVideoWatchTracking(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.teardownVideoWatchTracking();
+
+    const contentType = this.postContentType();
+    if (contentType === 'article') return;
+    if (this.news()?.viewed) return;
+
+    const root = this.host.nativeElement as HTMLElement;
+    this.videoWatchTracker = new VideoWatchTracker({
+      container: root,
+      onThresholdMet: () => this.onVideoWatchThresholdMet(),
+    });
+    this.videoWatchTracker.start();
+  }
+
+  private teardownVideoWatchTracking(): void {
+    if (this.videoWatchTracker) {
+      this.videoWatchTracker.destroy();
+      this.videoWatchTracker = null;
+    }
+  }
+
+  /** VideoWatchTracker callback — same single-shot read path as the article sentinel. */
+  onVideoWatchThresholdMet(): void {
+    this.onArticleEndReached();
+  }
+
+  /** Called when the article-end sentinel is visible (IO or dwell fallback), or video threshold. */
+  onArticleEndReached(): void {
+    const post = this.news();
+    if (!post || typeof post.id !== 'number') return;
+    if (this.articleEndReachedForPost.has(post.id)) return;
+    this.articleEndReachedForPost.add(post.id);
+    this.readingTime.set(100);
+    this.articleFinished.set(true);
+    this.teardownVideoWatchTracking();
+    // Reopen of an already-read article must not POST /user/read (no frequency / XP write).
+    if (post.viewed) {
+      return;
+    }
+    if (!this.readAttemptedForPost.has(post.id)) {
+      this.readAttemptedForPost.add(post.id);
+      this.tryMarkAsRead();
+    }
+  }
+
+  private maybeReplayPendingAction(post: PostDetail): void {
+    if (!this.auth.currentUser || typeof post.id !== 'number') return;
+    const pending = this.authIntent.peekPendingAction();
+    if (!pending) return;
+    if (pending.type !== 'like' && pending.type !== 'save') return;
+    if (pending.postId !== post.id) return;
+    this.authIntent.consumePendingAction();
+    if (pending.type === 'like' && !this.liked()) {
+      this.onLikeClick();
+    } else if (pending.type === 'save' && !this.bookmarked()) {
+      this.onSaveClick();
     }
   }
 
@@ -453,8 +680,8 @@ export class NewsPageComponent extends Destroyable {
       return;
     }
 
-    // Already marked as read
-    if (this.readSentForPost.has(post.id)) {
+    // Already marked as read (session or server-hydrated viewed flag)
+    if (post.viewed || this.readSentForPost.has(post.id)) {
       return;
     }
 
@@ -478,7 +705,7 @@ export class NewsPageComponent extends Destroyable {
       if (!latest || latest.id !== post.id) {
         return;
       }
-      if (this.readSentForPost.has(latest.id) || this.readPendingForPost.has(latest.id)) {
+      if (latest.viewed || this.readSentForPost.has(latest.id) || this.readPendingForPost.has(latest.id)) {
         return;
       }
 
@@ -494,7 +721,7 @@ export class NewsPageComponent extends Destroyable {
   }
 
   private markAuthenticatedRead(post: PostDetail): void {
-    if (this.readSentForPost.has(post.id) || this.readPendingForPost.has(post.id)) {
+    if (post.viewed || this.readSentForPost.has(post.id) || this.readPendingForPost.has(post.id)) {
       return;
     }
 
@@ -519,35 +746,37 @@ export class NewsPageComponent extends Destroyable {
             this.applyViewsCount(res.viewsCount);
           }
 
-          const hadNewMission = this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
-
-          if (
-            !shouldShowReadXpToastAfterWrite({
-              hadNewMission,
-              res,
-              postId: post.id,
-              postViewed: post.viewed,
-            })
-          ) {
-            return;
-          }
-
+          const streakDays = computeCurrentStreakFromDays(res.daysWithReads);
           const points = readXpToastPoints(res, post.id);
-          try {
-            this.snackBar.openFromComponent(ReadRewardToastComponent, {
-              data: { points },
-              duration: 4000,
-              horizontalPosition: 'right',
-              verticalPosition: 'bottom',
-              panelClass: ['read-reward-snackbar'],
-            });
-          } catch {
-            this.snackBar.open(`Você recebeu ${points} pontos! 🎉`, 'Fechar', {
-              duration: 4000,
-              panelClass: ['read-reward-snackbar'],
-              verticalPosition: 'bottom',
-            });
+          const grantXp = shouldShowReadXpToastAfterWrite({
+            hadNewMission: false,
+            res,
+            postId: post.id,
+            postViewed: post.viewed,
+          });
+          if (!res.alreadyRead && !res.already) {
+            this.gamification.markReadToday();
           }
+
+          // Unified queue: XP toast first, then mission/revocation/peaks (no MatSnackBar collisions).
+          this.celebration.celebrateWrite({
+            missions: res.missions,
+            rewards: res.rewards,
+            level: res.level,
+            user: res.user,
+            badges: res.badges,
+            levelProgress: res.levelProgress,
+            daysWithReads: res.daysWithReads,
+            xpToast: grantXp ? { points, streakDays: streakDays > 0 ? streakDays : undefined } : null,
+          });
+
+          this.nearMissNudge.set(
+            pickNearMissNudge({
+              missions: res.missions,
+              badges: res.badges,
+              levelProgress: res.levelProgress ?? null,
+            })
+          );
         },
         error: (err: unknown) => {
           this.readPendingForPost.delete(post.id);
@@ -576,14 +805,35 @@ export class NewsPageComponent extends Destroyable {
           this.readPendingForPost.delete(post.id);
           this.applyViewsCount(res.viewsCount);
           this.homeService.invalidateHomeFeedCache();
-          this.maybeShowEarnPointsModal(post);
+          this.onAnonymousReadFinished(post);
         },
         error: (err: unknown) => {
+          // Never nudge to log in on a failed view — nothing was "missed".
           this.readPendingForPost.delete(post.id);
           this.handleAnonymousViewError(err);
-          this.maybeShowEarnPointsModal(post);
         }
       });
+  }
+
+  /** Successful anonymous finish: count unique missed XP, then modal once per session or inline card. */
+  private onAnonymousReadFinished(post: PostDetail): void {
+    const xp = post.xpPerRead ?? 10;
+    const state = recordAnonymousArticleFinished(post.id, xp);
+    this.missedXpToday.set(state.missedXp);
+    this.anonymousFinished.set(true);
+    this.showLoginModalOnce.set(this.maybeShowEarnPointsModal(post));
+  }
+
+  /** CTA on the inline missed-XP card. */
+  onMissedXpLoginClick(): void {
+    const post = this.news();
+    if (!post || typeof post.id !== 'number') return;
+    this.openLoginDialogWithAction(post, 'read', post.xpPerRead ?? 10);
+  }
+
+  dismissCoachMark(): void {
+    dismissArticleCoachMark();
+    this.coachMarkDismissed.set(true);
   }
 
   /** Erros de view anônima não devem quebrar a UX (§8). */
@@ -609,34 +859,50 @@ export class NewsPageComponent extends Destroyable {
     this.viewsCount.set(count);
   }
 
-  private maybeShowEarnPointsModal(post: PostDetail) {
+  /** Opens the login modal at most once per browser session. Returns whether it opened. */
+  private maybeShowEarnPointsModal(post: PostDetail): boolean {
+    if (hasShownAnonymousLoginModalThisSession()) {
+      return false;
+    }
     // Guard: avoid opening multiple dialogs at once.
     if (this.dialogOpen) {
-      return;
+      return false;
     }
+    markAnonymousLoginModalShown();
     this.dialogOpen = true;
     const dialogRef = this.dialog.open(LoginRequiredDialogComponent, {
-      data: { postId: post.id, points: 10 }
+      data: {
+        action: 'read',
+        xpAmount: post.xpPerRead ?? 10,
+        returnUrl: this.router.url,
+      },
     });
     dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe(() => {
       this.dialogOpen = false;
     });
+    return true;
   }
 
-
-  private openLoginDialogWithAction(post: PostDetail, actionLabel: string, points = 10) {
+  private openLoginDialogWithAction(
+    post: PostDetail,
+    action: 'like' | 'save' | 'read' | 'comment',
+    xpAmount?: number,
+    pendingAction?: { type: 'like' | 'save'; postId: number }
+  ) {
     if (this.dialogOpen) {
       return;
     }
     this.dialogOpen = true;
     const dialogRef = this.dialog.open(LoginRequiredDialogComponent, {
-      data: { postId: post.id, points, actionLabel }
+      data: {
+        action,
+        ...(typeof xpAmount === 'number' ? { xpAmount } : {}),
+        returnUrl: this.router.url,
+        ...(pendingAction ? { pendingAction } : {}),
+      },
     });
-    dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe((result) => {
+    dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe(() => {
       this.dialogOpen = false;
-      if (result === 'login') {
-        // user chose to login; navigation is handled by the dialog
-      }
     });
   }
 
@@ -667,32 +933,24 @@ export class NewsPageComponent extends Destroyable {
   }
 
   onFollowClick() {
-    const firebaseUser = this.auth.currentUser;
-    const post = this.news();
-    if (firebaseUser) {
-      this.following.set(!this.following());
-    } else if (post) {
-      this.openLoginDialogWithAction(post, 'seguir este autor', 5);
-    }
+    // Follow-author is not persisted yet — keep the control as an honest teaser.
+    this.following.set(false);
+    this.feedback.showComingSoon('Seguir autores');
   }
 
   onListenClick() {
-    const firebaseUser = this.auth.currentUser;
-    const post = this.news();
-    if (firebaseUser) {
-      // If you have audio player integration, trigger it here.
-      // fallback: do nothing
-    } else if (post) {
-      this.openLoginDialogWithAction(post, 'ouvir o conteúdo', 2);
-    }
+    this.feedback.showComingSoon('Ouvir matéria');
   }
 
   onSaveClick() {
     const firebaseUser = this.auth.currentUser;
     const post = this.news();
     if (!firebaseUser) {
-      if (post) {
-        this.openLoginDialogWithAction(post, 'salvar esta notícia', 10);
+      if (post && typeof post.id === 'number') {
+        this.openLoginDialogWithAction(post, 'save', undefined, {
+          type: 'save',
+          postId: post.id,
+        });
       }
       return;
     }
@@ -731,7 +989,12 @@ export class NewsPageComponent extends Destroyable {
       .subscribe({
         next: (res) => {
           this.savePending.set(false);
-          this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
+          this.celebration.celebrateWrite({
+            missions: res.missions,
+            rewards: res.rewards,
+            level: res.level,
+            user: res.user,
+          });
         },
         error: (err: unknown) => {
           this.savePending.set(false);
@@ -800,7 +1063,12 @@ export class NewsPageComponent extends Destroyable {
             if (slug) {
               this.homeService.invalidatePostCache(slug);
             }
-            this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
+            this.celebration.celebrateWrite({
+              missions: res.missions,
+              rewards: res.rewards,
+              level: res.level,
+              user: res.user,
+            });
           },
           error: (err: unknown) => {
             this.likePending.set(false);
@@ -814,20 +1082,43 @@ export class NewsPageComponent extends Destroyable {
             this.feedback.showError(apiErrorMessage(err, 'Não foi possível atualizar a curtida.'));
           }
         });
-    } else if (post) {
-      this.openLoginDialogWithAction(post, 'curtir esta notícia', 5);
+    } else if (post && typeof post.id === 'number') {
+      this.openLoginDialogWithAction(post, 'like', undefined, {
+        type: 'like',
+        postId: post.id,
+      });
     }
   }
 
   onMoreClick() {
-    this.openMoreMenu();
+    void this.shareArticle();
   }
 
-  private openMoreMenu() {
-    // TODO: wire this to the actual "more" menu/action sheet in the app.
-    // For now, it's a no-op placeholder to preserve existing behavior.
-    // Example: this.actionSheetCtrl.create(...).then(sheet => sheet.present());
+  private async shareArticle(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    const post = this.news();
+    const url =
+      typeof window !== 'undefined'
+        ? window.location.href
+        : post?.slug
+          ? `${SITE_URL}/artigos/${post.categorySlug}/${post.slug}`
+          : SITE_URL;
+    const title = post?.title ? plainTextFromHtml(post.title) : 'CityPenha';
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title, url, text: title });
+        return;
+      }
+    } catch {
+      // User cancelled or share failed — fall through to clipboard.
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      this.feedback.showSuccess('Link copiado!');
+    } catch {
+      this.feedback.showComingSoon('Compartilhar matéria');
+    }
   }
-
-
 }

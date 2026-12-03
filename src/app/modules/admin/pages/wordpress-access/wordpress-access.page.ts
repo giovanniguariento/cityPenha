@@ -74,7 +74,7 @@ export class AdminWordpressAccessPage {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          this.items.set(res.data);
+          this.items.set(res.data.map((item) => this.normalizeItem(item)));
           this.nextCursor.set(res.meta?.nextCursor ?? null);
           this.loading.set(false);
         },
@@ -96,7 +96,7 @@ export class AdminWordpressAccessPage {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          this.items.update((prev) => [...prev, ...res.data]);
+          this.items.update((prev) => [...prev, ...res.data.map((item) => this.normalizeItem(item))]);
           this.nextCursor.set(res.meta?.nextCursor ?? null);
           this.loadingMore.set(false);
         },
@@ -297,6 +297,44 @@ export class AdminWordpressAccessPage {
       });
   }
 
+  toggleCanCreateQrCodes(item: AdminWordpressAccessItem, input: HTMLInputElement): void {
+    const enabled = input.checked;
+    const current = item.canCreateQrCodes === true;
+    if (this.togglingUserId() || current === enabled) {
+      input.checked = current;
+      return;
+    }
+
+    this.togglingUserId.set(item.userId);
+    this.admin
+      .setCanCreateQrCodes(item.userId, enabled)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.items.update((list) =>
+            list.map((it) =>
+              it.userId === item.userId
+                ? { ...updated, canCreateQrCodes: updated.canCreateQrCodes === true }
+                : it
+            )
+          );
+          this.togglingUserId.set(null);
+          this.feedback.showSuccess(
+            enabled
+              ? 'QR Codes liberados para o usuário.'
+              : 'QR Codes bloqueados para o usuário.'
+          );
+        },
+        error: (err) => {
+          input.checked = current;
+          this.togglingUserId.set(null);
+          this.feedback.showError(
+            apiErrorMessage(err, 'Não foi possível atualizar a permissão de QR Codes.')
+          );
+        },
+      });
+  }
+
   private runProvision(userId: string, force = false): void {
     this.provisioningUserId.set(userId);
     this.admin
@@ -317,6 +355,15 @@ export class AdminWordpressAccessPage {
           );
         },
       });
+  }
+
+  private normalizeItem(item: AdminWordpressAccessItem): AdminWordpressAccessItem {
+    return {
+      ...item,
+      canCreatePosts: item.canCreatePosts === true,
+      canCreateExperiences: item.canCreateExperiences === true,
+      canCreateQrCodes: item.canCreateQrCodes === true,
+    };
   }
 
   private handleLoadError(err: unknown, isInitialLoad: boolean): void {

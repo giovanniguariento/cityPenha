@@ -20,6 +20,7 @@ import {
   SignupRequest,
   UpdateMeRequest,
   UserFolder,
+  UserLedgerPage,
   UserMePayload,
 } from '../../../shared/interface/home.interface';
 import { UserCredential } from '@angular/fire/auth';
@@ -211,11 +212,45 @@ export class HomeService {
       .pipe(this.unwrapData<FrequencyData>());
   }
 
+  /** GET /user/me/ledger — Extrato de XP e Moedas (paginated). */
+  getMyLedger(opts?: { limit?: number; cursor?: string | null }): Observable<UserLedgerPage> {
+    let params = new HttpParams();
+    if (opts?.limit != null) {
+      params = params.set('limit', String(opts.limit));
+    }
+    if (opts?.cursor) {
+      params = params.set('cursor', opts.cursor);
+    }
+    return this.http
+      .get<ApiSuccessEnvelope<UserLedgerPage>>(`${environment.apiUrl}/user/me/ledger`, { params })
+      .pipe(this.unwrapData<UserLedgerPage>());
+  }
+
   /** GET /mission — progresso via Bearer quando existir. */
   getMissions(): Observable<MissionApiItem[]> {
     return this.http
       .get<ApiSuccessEnvelope<MissionApiItem[]>>(`${environment.apiUrl}/mission`)
       .pipe(this.unwrapData<MissionApiItem[]>());
+  }
+
+  /**
+   * GET /gamification/rules — public XP config (no auth).
+   * Prefer this over hardcoding reward promises in dialogs/copy.
+   */
+  getGamificationRules(): Observable<{
+    xpPerRead: number;
+    xpPerComment: number;
+    xpPerExperienceComment: number;
+  }> {
+    return this.http
+      .get<
+        ApiSuccessEnvelope<{
+          xpPerRead: number;
+          xpPerComment: number;
+          xpPerExperienceComment: number;
+        }>
+      >(`${environment.apiUrl}/gamification/rules`)
+      .pipe(this.unwrapData());
   }
 
   /** GET /user/me/folders */

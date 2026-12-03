@@ -76,7 +76,7 @@ export class ExperiencesPage extends Destroyable {
   }
 
   onFilterClick(): void {
-    this.feedback.showComingSoon();
+    this.feedback.showComingSoon('Filtros de experiências');
   }
 
   scrollToList(event: Event): void {

@@ -1,30 +1,101 @@
 // Centralized design tokens (SCSS variables + CSS custom properties)
+// Source of truth: Figma CITY-PENHA--Copy- (nHmhNURl79roTEPBijjE5a)
 // Use semantic names. Update here to affect the whole app.
+
 // SCSS variables (compile-time)
 $brand-primary: #ff1500;
 $brand-accent: #ff3b30;
 $brand-foreground: #ffffff;
-$bg-surface: #fcfcfc;
+
+$bg-canvas: #fcfcfc;
+$bg-surface: $bg-canvas; // alias kept for existing snackbar overrides
+$bg-card: #ffffff;
+$bg-secondary-btn: #eeeeee;
+$bg-chip-warm: #fff3f0;
+$bg-chip-warm-hover: #ffe4de;
+$bg-chip-dark: #242424;
+$bg-muted: #f4f4f4;
+
+$border-hairline: #e8e8e8;
+$border-chip: #e9e9e9;
+
 $text-primary: #262626;
 $text-secondary: #6b6b6b;
 $text-muted: #828282;
+$text-nav-inactive: #5e5f60;
+
+$success: #1b7a3d;
+$success-soft: #eef8f0;
+$danger: #b42318;
+$reward-coin: #b26a00;
+$reward-coin-soft: #fff8eb;
+
 $muted-weak: #d9d9d9;
 $overlay-20: rgba(0, 0, 0, 0.2);
 $shadow-strong: rgba(0, 0, 0, 0.4);
 $swiper-inactive: #D9D9D980;
 $swiper-color: #DD1907;
 
+$radius-sm: 12px;
+$radius-btn: 16px;
+$radius-md: 16px;
+$radius-lg: 20px;
+$radius-xl: 24px;
+$radius-hero: 32px;
+$radius-sheet: 40px;
+$radius-pill: 999px;
+
+$elev-nav: 0 -4px 20px #00000012;
+$elev-sheet: 0 -4px 24px rgba(0, 0, 0, 0.05);
+$elev-card: 0 8px 24px rgba(26, 26, 26, 0.04);
+
 // Expose as CSS variables for runtime theming
 :root {
   --brand-primary: #{$brand-primary};
   --brand-accent: #{$brand-accent};
   --brand-foreground: #{$brand-foreground};
+
+  --bg-canvas: #{$bg-canvas};
   --bg-surface: #{$bg-surface};
+  --bg-card: #{$bg-card};
+  --bg-secondary-btn: #{$bg-secondary-btn};
+  --bg-chip-warm: #{$bg-chip-warm};
+  --bg-chip-warm-hover: #{$bg-chip-warm-hover};
+  --bg-chip-dark: #{$bg-chip-dark};
+  --bg-muted: #{$bg-muted};
+
+  --border-hairline: #{$border-hairline};
+  --border-chip: #{$border-chip};
+
   --text-primary: #{$text-primary};
   --text-secondary: #{$text-secondary};
   --text-muted: #{$text-muted};
+  --text-nav-inactive: #{$text-nav-inactive};
+
+  --success: #{$success};
+  --success-soft: #{$success-soft};
+  --danger: #{$danger};
+  --reward-coin: #{$reward-coin};
+  --reward-coin-soft: #{$reward-coin-soft};
+
   --muted-weak: #{$muted-weak};
   --overlay-20: #{$overlay-20};
+
+  --radius-sm: #{$radius-sm};
+  --radius-btn: #{$radius-btn};
+  --radius-md: #{$radius-md};
+  --radius-lg: #{$radius-lg};
+  --radius-xl: #{$radius-xl};
+  --radius-hero: #{$radius-hero};
+  --radius-sheet: #{$radius-sheet};
+  --radius-pill: #{$radius-pill};
+
+  --space-nav-clearance: calc(100px + env(safe-area-inset-bottom, 0px));
+
+  --elev-nav: #{$elev-nav};
+  --elev-sheet: #{$elev-sheet};
+  --elev-card: #{$elev-card};
+
   --swiper-inactive: #{$swiper-inactive};
   --swiper-color: #{$swiper-color};
 }

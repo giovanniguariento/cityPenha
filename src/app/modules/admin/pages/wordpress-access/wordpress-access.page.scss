@@ -7,6 +7,8 @@
 }
 
 .wp-table {
+  min-width: 1100px;
+
   @media (min-width: 721px) {
     th,
     td {
@@ -20,8 +22,15 @@
     white-space: nowrap;
   }
 
+  th.wp-perm-col,
+  td.wp-perm-col {
+    min-width: 132px;
+    white-space: nowrap;
+  }
+
   td.actions {
     vertical-align: middle;
+    min-width: 120px;
   }
 
   code.mono {

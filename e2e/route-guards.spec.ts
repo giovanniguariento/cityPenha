@@ -2,9 +2,18 @@ import { test, expect } from '@playwright/test';
 import { loginWithEmail } from './helpers/auth';
 
 test.describe('route guards', () => {
-  test('anonymous favorites redirects to login', async ({ page }) => {
-    await page.goto('/favorites');
+  test('anonymous profile redirects to login', async ({ page }) => {
+    await page.goto('/profile');
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+  });
+
+  test('anonymous favorites shows inline login prompt instead of redirecting', async ({ page }) => {
+    await page.goto('/favorites');
+    await expect(page).toHaveURL(/\/favorites/, { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: /Entrar para ver seus salvos/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/Salve matérias para ler depois/i)).toBeVisible();
   });
 
   test('common user blocked from admin and create hub', async ({ page }) => {

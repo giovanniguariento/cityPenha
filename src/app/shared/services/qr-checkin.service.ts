@@ -3,22 +3,23 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import { Auth } from '@angular/fire/auth';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiSuccessEnvelope } from '../interface/home.interface';
-import { QrScanResult } from '../interface/qr-code.interface';
+import { ApiSuccessEnvelope, BadgeApiItem, MissionApiItem, UserLevel } from '../interface/home.interface';
+import { QrCodePreview, QrScanResult } from '../interface/qr-code.interface';
 import { QrScannerDialogComponent } from '../components/qr-scanner-dialog/qr-scanner-dialog.component';
 import { LoginRequiredDialogComponent } from '../components/login-required-dialog/login-required-dialog.component';
-import { ReadRewardToastComponent } from '../components/read-reward-toast/read-reward-toast.component';
 import { extractCityPenhaQrCode, isOnExperiencePage } from '../utils/qr-code-parse';
 import { apiErrorMessage } from '../utils/api-error-message';
+import { AuthIntentService } from './auth-intent.service';
+import { CelebrationService } from './celebration.service';
 import { FeedbackService } from './feedback.service';
+import { GamificationStateService } from './gamification-state.service';
 import { MissionFeedbackService } from './mission-feedback.service';
 
 export const QR_ALREADY_SCANNED_MSG =
-  'Os pontos deste QR code são liberados uma vez por dia. Volte amanhã!';
+  'Check-in de hoje já feito ✓ Volte amanhã para ganhar novamente';
 export const QR_NOT_CITYPENHA_MSG = 'Este QR code não é do CityPenha.';
 
 @Injectable({ providedIn: 'root' })
@@ -26,10 +27,12 @@ export class QrCheckinService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(Auth);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly feedback = inject(FeedbackService);
+  private readonly celebration = inject(CelebrationService);
+  private readonly gamification = inject(GamificationStateService);
   private readonly missionFeedback = inject(MissionFeedbackService);
+  private readonly authIntent = inject(AuthIntentService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly api = environment.apiUrl.replace(/\/$/, '');
 
@@ -39,13 +42,24 @@ export class QrCheckinService {
       .pipe(map((r) => r.data));
   }
 
+  /** Public preview for anonymous `/qr/:code` screens (no writes). */
+  previewCode(code: string): Observable<QrCodePreview> {
+    const encoded = encodeURIComponent(code.trim());
+    return this.http
+      .get<ApiSuccessEnvelope<QrCodePreview>>(`${this.api}/qr-codes/${encoded}/preview`)
+      .pipe(map((r) => r.data));
+  }
+
   /** Abre o scanner (nav / página do evento). */
   async openScanner(): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
 
     if (!this.auth.currentUser) {
       this.dialog.open(LoginRequiredDialogComponent, {
-        data: { points: 50, actionLabel: 'escanear o QR Code' },
+        data: {
+          action: 'qr',
+          returnUrl: this.router.url,
+        },
       });
       return;
     }
@@ -65,17 +79,29 @@ export class QrCheckinService {
     await this.handleRawPayload(result.raw);
   }
 
-  /** Fluxo da rota `/qr/:code` (câmera nativa / deep link). */
-  async redeemCode(code: string): Promise<QrScanResult | null> {
+  /**
+   * Authenticated redeem for `/qr/:code` or the in-app scanner.
+   * Guests should use the dedicated QR preview CTA instead of this dialog path.
+   */
+  async redeemCode(code: string, opts?: { openLoginDialog?: boolean }): Promise<QrScanResult | null> {
     if (!isPlatformBrowser(this.platformId)) return null;
 
     if (!this.auth.currentUser) {
-      this.dialog.open(LoginRequiredDialogComponent, {
-        data: {
-          points: 50,
-          actionLabel: 'resgatar o QR Code',
-        },
-      });
+      if (opts?.openLoginDialog !== false) {
+        const normalized = extractCityPenhaQrCode(code) ?? (code.trim() || null);
+        const returnUrl = normalized
+          ? this.authIntent.sanitizeReturnUrl(`/qr/${normalized}`)
+          : this.authIntent.sanitizeReturnUrl(this.router.url);
+        this.dialog.open(LoginRequiredDialogComponent, {
+          data: {
+            action: 'qr',
+            returnUrl,
+            ...(normalized
+              ? { pendingAction: { type: 'qr-checkin' as const, code: normalized } }
+              : {}),
+          },
+        });
+      }
       return null;
     }
 
@@ -101,7 +127,7 @@ export class QrCheckinService {
     try {
       this.missionFeedback.invalidatePendingSeed();
       const res = await firstValueFrom(this.scanCode(code));
-      this.applyScanResult(res);
+      await this.applyScanResult(res);
       return res;
     } catch (err) {
       this.feedback.showError(this.scanErrorMessage(err));
@@ -109,24 +135,46 @@ export class QrCheckinService {
     }
   }
 
-  applyScanResult(res: QrScanResult): void {
-    if (res.missions) {
-      this.missionFeedback.handleMissionsUpdate(res.missions as never);
-    }
-
+  async applyScanResult(res: QrScanResult): Promise<void> {
     if (res.status === 'granted') {
-      if (res.xpGranted > 0) {
-        this.showXpToast(res.xpGranted);
-      } else if (res.coinsGranted > 0) {
-        this.feedback.showSuccess(`+${res.coinsGranted} moedas`);
-      } else {
-        this.feedback.showSuccess('Check-in registrado!');
+      const diff = this.gamification.applyWriteSnapshot({
+        user: res.user,
+        level: res.level as UserLevel | null,
+        badges: res.badges as BadgeApiItem[] | null,
+        rewards: res.rewards as never,
+      });
+      const { newlyCompleted } = this.missionFeedback.consumeMissionUpdate(
+        res.missions as MissionApiItem[] | null,
+        res.rewards
+      );
+
+      const result = await this.celebration.openQrCheckinSuccess(res, {
+        newlyCompleted,
+        diff,
+      });
+
+      if (result?.action === 'view-experience' && result.slug) {
+        await this.router.navigate(['/experiencias', result.slug]);
+        return;
       }
-    } else {
-      this.feedback.showError(QR_ALREADY_SCANNED_MSG, 4500);
+      if (result?.action === 'home') {
+        await this.router.navigate(['/home']);
+      }
+      // dismiss / null: stay put — no abrupt mid-celebration redirect
+      return;
     }
 
-    this.maybeNavigateToExperience(res.experience.slug);
+    // already_scanned_today — neutral info, never showError
+    const slug = res.experience?.slug;
+    this.celebration.showInfo(QR_ALREADY_SCANNED_MSG, 4500);
+
+    // Soft navigate only when not already on the experience page
+    if (slug && !isOnExperiencePage(this.router.url, slug)) {
+      // Delay slightly so the info toast is visible; still avoid "error" UX
+      setTimeout(() => {
+        void this.router.navigate(['/experiencias', slug]);
+      }, 1200);
+    }
   }
 
   maybeNavigateToExperience(slug: string): void {
@@ -143,7 +191,7 @@ export class QrCheckinService {
           ? String((details as { reason?: unknown }).reason)
           : '';
       if (reason === 'expired') {
-        return 'Este QR Code expirou e não dá mais pontos.';
+        return 'Este QR Code expirou e não dá mais XP nem moedas.';
       }
       if (reason === 'invalid') {
         return 'Este QR Code é inválido ou não está mais ativo.';
@@ -151,19 +199,5 @@ export class QrCheckinService {
       return 'QR Code não encontrado.';
     }
     return apiErrorMessage(err, 'Não foi possível registrar o check-in.');
-  }
-
-  private showXpToast(points: number): void {
-    try {
-      this.snackBar.openFromComponent(ReadRewardToastComponent, {
-        data: { points },
-        duration: 3500,
-        horizontalPosition: 'right',
-        verticalPosition: 'bottom',
-        panelClass: ['read-reward-snackbar'],
-      });
-    } catch {
-      this.feedback.showSuccess(`+${points} XP`);
-    }
   }
 }

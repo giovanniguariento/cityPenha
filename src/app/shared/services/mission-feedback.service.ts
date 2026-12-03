@@ -1,36 +1,30 @@
 import { isPlatformServer } from '@angular/common';
-import { inject, Injectable, PLATFORM_ID } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { inject, Injectable, Injector, PLATFORM_ID } from '@angular/core';
 import { AuthService } from './auth.service';
 import { HomeService } from '../../modules/home/services/home.service';
 import { MissionApiItem } from '../interface/home.interface';
-import {
-  MissionCompletedToastComponent,
-  MissionCompletedToastData,
-} from '../components/mission-completed-toast/mission-completed-toast.component';
 import { catchError, distinctUntilChanged, EMPTY, switchMap, tap } from 'rxjs';
 import { buildRevocationMessage, RevocationRewardLike } from '../utils/revocation-feedback';
-
-const SNACK_PANEL = 'mission-completed-snackbar';
-const REVOCATION_PANEL = ['app-feedback-snackbar', 'app-feedback-snackbar--info'];
-
-type ToastItem =
-  | { kind: 'mission'; data: MissionCompletedToastData }
-  | { kind: 'revocation'; message: string };
+import { CelebrationService } from './celebration.service';
 
 /** Janela para considerar completedAt como conclusão "agora" quando não há baseline no snapshot (ms). */
 const RECENT_COMPLETION_MS = 120_000;
 
+export interface MissionUpdateResult {
+  newlyCompleted: MissionApiItem[];
+  revocationMessage: string | null;
+}
+
+/**
+ * Tracks mission completion snapshots. Toast/dialog presentation is owned by
+ * {@link CelebrationService} so XP, mission, revocation and peak feedback never collide.
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class MissionFeedbackService {
-  private readonly snackBar = inject(MatSnackBar, { optional: true });
-
   private readonly snapshot = new Map<string, { completed: boolean }>();
-
-  private toastQueue: ToastItem[] = [];
-  private toastChainRunning = false;
+  private readonly injector = inject(Injector);
 
   /**
    * Generation for in-flight GET /mission seeds. Writes bump this so a late
@@ -68,6 +62,10 @@ export class MissionFeedbackService {
       .subscribe();
   }
 
+  private get celebration(): CelebrationService {
+    return this.injector.get(CelebrationService);
+  }
+
   /**
    * Call when starting a gamification write that may complete missions.
    * Drops any in-flight login/profile GET /mission seed.
@@ -92,41 +90,62 @@ export class MissionFeedbackService {
 
   reset(): void {
     this.snapshot.clear();
-    this.toastQueue = [];
-    this.toastChainRunning = false;
     this.seedGeneration += 1;
+    try {
+      this.celebration.reset();
+    } catch {
+      /* CelebrationService may not be ready during SSR teardown */
+    }
   }
 
   /**
-   * Atualiza estado e mostra toasts para novas conclusões e, se `rewards` trouxer estornos
-   * (`reason: 'revoked'`), um aviso neutro do que foi revertido (nunca engolido em silêncio).
+   * Detect new completions + revocation message and update the internal snapshot
+   * without opening toasts (CelebrationService owns presentation).
+   */
+  consumeMissionUpdate(
+    missions: MissionApiItem[] | undefined | null,
+    rewards?: ReadonlyArray<RevocationRewardLike> | null
+  ): MissionUpdateResult {
+    this.invalidatePendingSeed();
+
+    const newlyCompleted: MissionApiItem[] = [];
+    if (missions?.length) {
+      const prev = new Map(this.snapshot);
+      for (const m of missions) {
+        if (this.isNewlyCompleted(m, prev)) {
+          newlyCompleted.push(m);
+        }
+      }
+      this.applySnapshot(missions);
+    }
+
+    const revocationMessage = buildRevocationMessage(rewards, missions);
+    return { newlyCompleted, revocationMessage };
+  }
+
+  /**
+   * Backward-compatible entry: detect updates and enqueue through CelebrationService.
+   * Prefer {@link CelebrationService.celebrateWrite} for new write callers.
    * @returns true se pelo menos uma missão passou a concluída nesta atualização.
    */
   handleMissionsUpdate(
     missions: MissionApiItem[] | undefined | null,
     rewards?: ReadonlyArray<RevocationRewardLike> | null
   ): boolean {
-    this.invalidatePendingSeed();
-
-    let anyNew = false;
-    if (missions?.length) {
-      const prev = new Map(this.snapshot);
-      for (const m of missions) {
-        if (this.isNewlyCompleted(m, prev)) {
-          this.enqueueToast(m);
-          anyNew = true;
-        }
-      }
-      this.applySnapshot(missions);
+    const { newlyCompleted, revocationMessage } = this.consumeMissionUpdate(missions, rewards);
+    if (newlyCompleted.length) {
+      this.celebration.enqueueMissionToasts(
+        newlyCompleted.map((m) => ({
+          title: m.title,
+          coinReward: m.coinReward ?? 0,
+          xpReward: m.xpReward ?? 0,
+        }))
+      );
     }
-
-    const revocation = buildRevocationMessage(rewards, missions);
-    if (revocation) {
-      this.toastQueue.push({ kind: 'revocation', message: revocation });
-      this.runToastChain();
+    if (revocationMessage) {
+      this.celebration.enqueueRevocation(revocationMessage);
     }
-
-    return anyNew;
+    return newlyCompleted.length > 0;
   }
 
   private isNewlyCompleted(m: MissionApiItem, prev: Map<string, { completed: boolean }>): boolean {
@@ -157,46 +176,5 @@ export class MissionFeedbackService {
     for (const m of missions) {
       this.snapshot.set(m.id, { completed: Boolean(m.completed) });
     }
-  }
-
-  private enqueueToast(m: MissionApiItem): void {
-    const data: MissionCompletedToastData = {
-      title: m.title,
-      coinReward: m.coinReward ?? 0,
-      xpReward: m.xpReward ?? 0,
-    };
-    this.toastQueue.push({ kind: 'mission', data });
-    this.runToastChain();
-  }
-
-  private runToastChain(): void {
-    if (!this.snackBar || this.toastChainRunning || this.toastQueue.length === 0) {
-      return;
-    }
-    this.toastChainRunning = true;
-    const next = (): void => {
-      const item = this.toastQueue.shift();
-      if (!item) {
-        this.toastChainRunning = false;
-        return;
-      }
-      const ref =
-        item.kind === 'mission'
-          ? this.snackBar!.openFromComponent(MissionCompletedToastComponent, {
-              data: item.data,
-              duration: 5200,
-              horizontalPosition: 'right',
-              verticalPosition: 'bottom',
-              panelClass: [SNACK_PANEL],
-            })
-          : this.snackBar!.open(item.message, 'OK', {
-              duration: 5200,
-              horizontalPosition: 'center',
-              verticalPosition: 'bottom',
-              panelClass: REVOCATION_PANEL,
-            });
-      ref.afterDismissed().subscribe(() => next());
-    };
-    next();
   }
 }

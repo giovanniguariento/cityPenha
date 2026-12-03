@@ -138,6 +138,7 @@ export interface AdminWordpressAccessItem {
   credentialsStatus: WordpressCredentialsStatus;
   canCreatePosts: boolean;
   canCreateExperiences: boolean;
+  canCreateQrCodes: boolean;
 }
 
 export interface WordpressAccessListResponse {

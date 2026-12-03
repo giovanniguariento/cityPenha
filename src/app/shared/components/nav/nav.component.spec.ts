@@ -73,11 +73,33 @@ describe('NavComponent', () => {
     expect(tabs[0].classList.contains('selected')).toBe(true);
   });
 
+  it('renders semantic links with accented Início and aria-current', async () => {
+    await router.navigateByUrl('/home');
+    fixture.detectChanges();
+    const links = fixture.nativeElement.querySelectorAll('a.button-container') as NodeListOf<HTMLAnchorElement>;
+    expect(links.length).toBe(4);
+    expect(links[0].textContent).toContain('Início');
+    expect(links[0].getAttribute('aria-current')).toBe('page');
+    expect(links[1].textContent).toContain('Explorar');
+    expect(links[2].textContent).toContain('Salvos');
+    expect(links[3].textContent).toContain('Perfil');
+  });
+
   it('QR click opens scanner', () => {
     const btn = fixture.nativeElement.querySelector(
-      'button[aria-label="QR Code"]'
+      'button[data-tour="nav-qr"]'
     ) as HTMLButtonElement;
     btn.click();
     expect(qrCheckin.openScanner).toHaveBeenCalled();
+  });
+
+  it('anchors the bar full-bleed with left/right 0', () => {
+    const bar = fixture.nativeElement.querySelector('.container') as HTMLElement;
+    expect(bar).toBeTruthy();
+    const style = getComputedStyle(bar);
+    expect(style.position).toBe('fixed');
+    expect(style.left).toBe('0px');
+    expect(style.right).toBe('0px');
+    expect(style.boxSizing).toBe('border-box');
   });
 });

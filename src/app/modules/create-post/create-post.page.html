@@ -66,6 +66,20 @@
       <span class="create-post__type-sub">Evento da Agenda</span>
     </button>
     }
+    @if (canCreateQrCodes()) {
+    <button type="button" class="create-post__type-card" (click)="chooseQrCode()">
+      <span class="create-post__type-icon" aria-hidden="true">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M14 14h3v3h-3v-3Zm4 0h3v3h-3v-3Zm-4 4h3v3h-3v-3Zm4 4h3v3h-3v-3Z" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="create-post__type-title">QR Code</span>
+      <span class="create-post__type-sub">Check-in de evento</span>
+    </button>
+    }
   </div>
   } @else {
   <!-- Composer: vídeo ou artigo -->
@@ -206,7 +220,7 @@
     <section class="create-post__category" aria-label="Categoria">
       <span class="create-post__title-label">Categoria</span>
       @if (categoriesLoading()) {
-      <p class="create-post__category-hint">A carregar categorias…</p>
+      <p class="create-post__category-hint">Carregando categorias…</p>
       } @else if (categories().length === 0) {
       <p class="create-post__category-hint">Nenhuma categoria disponível.</p>
       } @else {

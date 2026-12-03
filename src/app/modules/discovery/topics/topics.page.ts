@@ -56,7 +56,7 @@ export class DiscoveryTopicsPage extends Destroyable {
   toggleFollow(_topic: DiscoveryTopic, event: Event): void {
     event.preventDefault();
     event.stopPropagation();
-    this.feedback.showComingSoon();
+    this.feedback.showComingSoon('Seguir tópico');
   }
 
   onSearchInput(event: Event): void {

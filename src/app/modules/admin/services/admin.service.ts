@@ -251,6 +251,19 @@ export class AdminService {
       .pipe(this.unwrap<AdminWordpressAccessItem>());
   }
 
+  /** PATCH /admin/users/:userId/can-create-qr-codes — libera/revoga QR Codes. */
+  setCanCreateQrCodes(
+    userId: string,
+    enabled: boolean
+  ): Observable<AdminWordpressAccessItem> {
+    return this.http
+      .patch<ApiSuccessEnvelope<AdminWordpressAccessItem>>(
+        `${this.base}/users/${userId}/can-create-qr-codes`,
+        { enabled }
+      )
+      .pipe(this.unwrap<AdminWordpressAccessItem>());
+  }
+
   // ── QR Codes ─────────────────────────────────────────────────────────────────
 
   listQrCodes(): Observable<AdminQrCode[]> {

@@ -47,35 +47,49 @@ test.describe('read article → XP', () => {
       )
     ).toBeTruthy();
 
-    await expect(page.getByText(/Você ganhou \d+ pontos!/)).toBeVisible({
-      timeout: 15_000,
-    });
+    // Copy varies: plain "Você ganhou +N XP!" or streak "+N XP · N dia(s)".
+    const xpToast = page.getByTestId('read-reward-toast');
+    await expect(xpToast).toBeVisible({ timeout: 15_000 });
+    await expect(xpToast).toContainText(/\+\d+\s*XP/);
 
-    // Second visit: the server must report the read as idempotent (no XP), and the UI must stay quiet.
+    // Second visit: viewed is hydrated from the API, so the client skips POST /user/read.
+    // If a POST still fires (cache miss), it must be idempotent with zero granted XP.
     await page.goto('/home');
     await page.goto(articlePath());
     await expect(page.locator('[data-tour="article-content"]')).toBeVisible();
     await waitForAuthenticatedArticle(page);
 
-    const secondRes = await readPostResponse(page, () => scrollArticleToEnd(page));
-    expect(secondRes.status()).toBe(200);
-    const secondBody = await secondRes.json();
-    const secondData = secondBody?.data ?? secondBody;
-    expect(secondData.alreadyRead).toBe(true);
-    expect(
-      (secondData.rewards || []).filter(
-        (r: { reason?: string; xpDelta?: number }) =>
-          r.reason === 'granted' && (r.xpDelta ?? 0) > 0
+    const secondRead = page
+      .waitForResponse(
+        (r) =>
+          r.url().includes('/user/read/101') &&
+          r.request().method() === 'POST' &&
+          r.ok(),
+        { timeout: 3_000 }
       )
-    ).toEqual([]);
+      .catch(() => null);
 
-    // Let Angular process the response (two frames) instead of sleeping, then assert no XP toast.
+    await scrollArticleToEnd(page);
+    const secondRes = await secondRead;
+    if (secondRes) {
+      const secondBody = await secondRes.json();
+      const secondData = secondBody?.data ?? secondBody;
+      expect(secondData.alreadyRead).toBe(true);
+      expect(
+        (secondData.rewards || []).filter(
+          (r: { reason?: string; xpDelta?: number }) =>
+            r.reason === 'granted' && (r.xpDelta ?? 0) > 0
+        )
+      ).toEqual([]);
+    }
+
+    // Let Angular settle (two frames) instead of sleeping, then assert no XP toast.
     await page.evaluate(
       () =>
         new Promise<void>((resolve) =>
           requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
         )
     );
-    await expect(page.getByText(/Você ganhou \d+ pontos!/)).toHaveCount(0);
+    await expect(page.getByTestId('read-reward-toast')).toHaveCount(0);
   });
 });

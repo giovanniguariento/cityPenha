@@ -1,0 +1,40 @@
+<div class="badge-detail" role="dialog" aria-modal="true">
+  <h2 mat-dialog-title class="badge-detail__title">{{ badge.title }}</h2>
+
+  <div mat-dialog-content class="badge-detail__body">
+    <div class="badge-detail__icon" [class.badge-detail__icon--locked]="!badge.earned">
+      @if (badge.iconUrl) {
+      <img [src]="badge.iconUrl" [alt]="badge.title" />
+      } @else {
+      <span aria-hidden="true">{{ badgeInitial() }}</span>
+      }
+    </div>
+
+    @if (badge.description) {
+    <p class="badge-detail__desc">{{ badge.description }}</p>
+    }
+
+    @if (badge.earned) {
+    @if (earnedLabel) {
+    <p class="badge-detail__meta">{{ earnedLabel }}</p>
+    }
+    } @else {
+    @if (badge.threshold != null && badge.threshold > 0) {
+    <div class="badge-detail__progress" aria-label="Progresso da medalha">
+      <div class="badge-detail__bar">
+        <div class="badge-detail__fill" [style.width.%]="progressPercent"></div>
+      </div>
+      <span>{{ badge.progress ?? 0 }}/{{ badge.threshold }}</span>
+    </div>
+    }
+    <p class="badge-detail__meta">{{ remainingLabel }}</p>
+    }
+  </div>
+
+  <div mat-dialog-actions align="end" class="badge-detail__actions">
+    <button type="button" class="btn-ghost" (click)="close()">Fechar</button>
+    @if (badge.earned) {
+    <button type="button" class="btn-primary" (click)="share()">Compartilhar</button>
+    }
+  </div>
+</div>

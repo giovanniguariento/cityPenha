@@ -140,7 +140,7 @@
         disabled aria-label="Escolha dos editores (em breve)">
         <img class="discovery__bento-img" src="assets/escolha-editores.jpg" alt="" loading="lazy" decoding="async" />
         <span class="discovery__bento-label">Escolha dos editores</span>
-        <span class="discovery__soon-badge">Em breve</span>
+        <span class="coming-soon-badge coming-soon-badge--on-media">Em breve</span>
       </button>
       <a routerLink="/discovery/topics" class="discovery__bento-card discovery__bento-card--topics"
         [attr.aria-label]="topics().length ? 'Tópicos, ' + topics().length + ' categorias' : 'Tópicos'">
@@ -151,7 +151,7 @@
         disabled aria-label="Notícias do mundo (em breve)">
         <img class="discovery__bento-img" src="assets/noticias-mundo.jpg" alt="" loading="lazy" decoding="async" />
         <span class="discovery__bento-label">Notícias do mundo</span>
-        <span class="discovery__soon-badge">Em breve</span>
+        <span class="coming-soon-badge coming-soon-badge--on-media">Em breve</span>
       </button>
     </section>
 
@@ -161,7 +161,7 @@
       </div>
 
       @if (loading()) {
-      <div class="discovery__skeleton" aria-busy="true" aria-label="A carregar tópicos em alta">
+      <div class="discovery__skeleton" aria-busy="true" aria-label="Carregando tópicos em alta">
         @for (_ of [1,2,3,4,5]; track $index) {
         <div class="discovery__skeleton-row">
           <div class="discovery__skeleton-index discovery__skeleton--pulse"></div>

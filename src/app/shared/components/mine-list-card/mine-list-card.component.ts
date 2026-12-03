@@ -20,9 +20,12 @@ export class MineListCardComponent {
   readonly busy = input(false);
   readonly menuOpen = input(false);
   readonly deleteDisabled = input(false);
+  /** When true, shows a "Baixar" item in the overflow menu. */
+  readonly showDownload = input(false);
 
   readonly open = output<void>();
   readonly edit = output<void>();
+  readonly download = output<void>();
   readonly remove = output<void>();
   readonly menuToggle = output<Event>();
 }

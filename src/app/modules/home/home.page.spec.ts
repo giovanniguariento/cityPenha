@@ -1,12 +1,14 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouterLink } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { Category, Post } from '../../shared/interface/home.interface';
 import { HomeSkeletonComponent } from '../../shared/components/home-skeleton/home-skeleton.component';
 import { LegalFooterComponent } from '../../shared/components/legal-footer/legal-footer.component';
 import { StateViewComponent } from '../../shared/components/state-view/state-view.component';
 import { AdsenseLoaderService } from '../../shared/services/adsense-loader.service';
+import { AuthService } from '../../shared/services/auth.service';
+import { GamificationStateService } from '../../shared/services/gamification-state.service';
 import { OnboardingService } from '../../shared/services/onboarding.service';
 import { SeoService } from '../../shared/services/seo.service';
 import { HomeService } from './services/home.service';
@@ -50,7 +52,7 @@ function post(overrides: Partial<Post> = {}): Post {
 }
 
 describe('HomePage', () => {
-  let home: jasmine.SpyObj<Pick<HomeService, 'getResourcesHome'>>;
+  let home: jasmine.SpyObj<Pick<HomeService, 'getResourcesHome' | 'getGamificationRules'>>;
   let seo: jasmine.SpyObj<Pick<SeoService, 'setPage' | 'setHomeStructuredData'>>;
   let onboarding: jasmine.SpyObj<Pick<OnboardingService, 'hasCompleted' | 'start'>>;
   let adsense: jasmine.SpyObj<Pick<AdsenseLoaderService, 'enable'>>;
@@ -60,9 +62,19 @@ describe('HomePage', () => {
     carousel?: Post[];
     error?: boolean;
     onboardingCompleted?: boolean;
+    authUid?: string | null;
+    gamification?: {
+      initialized?: boolean;
+      readToday?: boolean;
+      readsToday?: number;
+      currentStreak?: number;
+    };
   }): Promise<{ component: HomePage; fixture: ComponentFixture<HomePage> }> {
     TestBed.resetTestingModule();
-    home = jasmine.createSpyObj('HomeService', ['getResourcesHome']);
+    home = jasmine.createSpyObj('HomeService', ['getResourcesHome', 'getGamificationRules']);
+    home.getGamificationRules.and.returnValue(
+      of({ xpPerRead: 10, xpPerComment: 1, xpPerExperienceComment: 1 })
+    );
     seo = jasmine.createSpyObj('SeoService', ['setPage', 'setHomeStructuredData']);
     onboarding = jasmine.createSpyObj('OnboardingService', ['hasCompleted', 'start']);
     adsense = jasmine.createSpyObj('AdsenseLoaderService', ['enable']);
@@ -79,6 +91,7 @@ describe('HomePage', () => {
       );
     }
 
+    const g = opts.gamification ?? {};
     await TestBed.configureTestingModule({
       imports: [HomePage],
       providers: [
@@ -88,6 +101,21 @@ describe('HomePage', () => {
         { provide: OnboardingService, useValue: onboarding },
         { provide: AdsenseLoaderService, useValue: adsense },
         { provide: PLATFORM_ID, useValue: 'browser' },
+        {
+          provide: AuthService,
+          useValue: {
+            user$: of(opts.authUid ? ({ uid: opts.authUid } as never) : null),
+          },
+        },
+        {
+          provide: GamificationStateService,
+          useValue: {
+            initialized: () => g.initialized ?? Boolean(opts.authUid),
+            readToday: () => g.readToday ?? false,
+            readsToday: () => g.readsToday ?? 0,
+            currentStreak: () => g.currentStreak ?? 0,
+          },
+        },
       ],
     })
       .overrideComponent(HomePage, {
@@ -101,6 +129,7 @@ describe('HomePage', () => {
             HomeSkeletonComponent,
             StateViewComponent,
             LegalFooterComponent,
+            RouterLink,
           ],
           schemas: [CUSTOM_ELEMENTS_SCHEMA],
         },
@@ -166,5 +195,46 @@ describe('HomePage', () => {
     expect(onboarding.start).toHaveBeenCalledWith({
       firstPost: { slug: 'hello', categorySlug: 'geral' },
     });
+  });
+
+  it('shows Meta do dia strip for authenticated user who has not read today', async () => {
+    const { fixture } = await configure({
+      authUid: 'u1',
+      gamification: { initialized: true, readToday: false, readsToday: 0, currentStreak: 3 },
+      carousel: [post({ viewed: false, slug: 'unread', categorySlug: 'geral', xpPerRead: 10 })],
+    });
+    fixture.detectChanges();
+    const strip = fixture.nativeElement.querySelector('[data-testid="home-daily-goal"]');
+    expect(strip).not.toBeNull();
+    expect(strip.textContent).toContain('Meta do dia: leia 1 matéria hoje (+10 XP)');
+    expect(strip.textContent).toContain('3');
+    expect(strip.textContent).not.toContain('🔥');
+    expect(strip.querySelector('[data-testid="home-daily-goal-streak"]')).not.toBeNull();
+    expect(strip.querySelector('.daily-goal__streak-icon')?.getAttribute('src')).toContain(
+      'lightningBolt.svg'
+    );
+    expect(strip.classList.contains('daily-goal-strip--done')).toBeFalse();
+  });
+
+  it('shows Meta do dia completed when readsToday >= 1', async () => {
+    const { fixture } = await configure({
+      authUid: 'u1',
+      gamification: { initialized: true, readToday: true, readsToday: 2, currentStreak: 4 },
+      carousel: [post({ viewed: true })],
+    });
+    fixture.detectChanges();
+    const strip = fixture.nativeElement.querySelector('[data-testid="home-daily-goal"]');
+    expect(strip?.textContent?.trim()).toBe('✓ Meta do dia concluída');
+    expect(strip?.classList.contains('daily-goal-strip--done')).toBeTrue();
+  });
+
+  it('hides Meta do dia strip for anonymous visitors', async () => {
+    const { fixture } = await configure({
+      authUid: null,
+      gamification: { initialized: false },
+      carousel: [post()],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="home-daily-goal"]')).toBeNull();
   });
 });

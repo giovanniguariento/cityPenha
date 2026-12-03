@@ -4,24 +4,41 @@
     <h1>Biblioteca</h1>
   </header>
 
-  <div class="search-bar">
+  @if (isGuest()) {
+  <section class="guest-prompt" aria-labelledby="favorites-guest-title">
+    <h2 id="favorites-guest-title">Seus salvos</h2>
+    <p>Salve matérias para ler depois e organize suas pastas.</p>
+    <button type="button" class="btn-primary guest-prompt__cta" (click)="goToLogin()">
+      Entrar para ver seus salvos
+    </button>
+  </section>
+  } @else {
+  <div class="search-bar teaser-control">
     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon">
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon" aria-hidden="true">
       <circle cx="11" cy="11" r="8"></circle>
       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
     </svg>
-    <input type="text" placeholder="Pesquisar">
+    <input
+      type="text"
+      placeholder="Pesquisar"
+      readonly
+      aria-label="Pesquisar salvos (em breve)"
+      (focus)="onSearchComingSoon()"
+      (click)="onSearchComingSoon()"
+    />
+    <span class="coming-soon-badge">Em breve</span>
   </div>
 
   <div class="grid">
 
     @if (loading()) {
-    <p class="state-msg">Carregando pastas...</p>
+    <p class="state-msg">Carregando pastas…</p>
     } @else if (error()) {
     <p class="state-msg state-msg--error">{{ error() }}</p>
     } @else {
     @if (categories().length === 0) {
-    <p class="state-msg state-msg--empty">Ainda não tem pastas. Guarde artigos para os ver aqui.</p>
+    <p class="state-msg state-msg--empty">Você ainda não tem pastas. Salve matérias para vê-las aqui.</p>
     }
     @for (item of categories(); track item.id) {
     <div class="card" [style.background-image]="'url(' + item.image + ')'" [routerLink]="['/favorites', item.id]"
@@ -34,17 +51,19 @@
     }
     }
 
-    <div class="card add-new">
+    <button type="button" class="card add-new teaser-control" aria-label="Nova pasta (em breve)" (click)="onAddFolderComingSoon()">
       <div class="plus-icon">
         <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ff3b30"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
       </div>
-    </div>
+      <span class="coming-soon-badge">Em breve</span>
+    </button>
 
   </div>
+  }
 
   <div class="spacer"></div>
 

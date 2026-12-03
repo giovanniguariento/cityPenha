@@ -23,7 +23,8 @@ export const canCreateHubGuard: CanActivateFn = () => {
         map((me) => {
           if (
             me.user.canCreatePosts === true ||
-            me.user.canCreateExperiences === true
+            me.user.canCreateExperiences === true ||
+            me.user.canCreateQrCodes === true
           ) {
             return true;
           }

@@ -76,7 +76,7 @@ describe('CardExpComponent', () => {
     expect(dialog.open).toHaveBeenCalledWith(
       LoginRequiredDialogComponent,
       jasmine.objectContaining({
-        data: { isMissionsGateContext: true },
+        data: { action: 'missions' },
       })
     );
   });

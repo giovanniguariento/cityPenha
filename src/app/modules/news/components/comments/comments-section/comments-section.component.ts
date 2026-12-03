@@ -21,15 +21,16 @@ import { CommentView } from '../../../../../shared/interface/home.interface';
 import { CommentService } from '../../../services/comment.service';
 import { ExperienceService } from '../../../../experiences/services/experience.service';
 import { HomeService } from '../../../../home/services/home.service';
+import { CelebrationService } from '../../../../../shared/services/celebration.service';
 import { FeedbackService } from '../../../../../shared/services/feedback.service';
 import { MissionFeedbackService } from '../../../../../shared/services/mission-feedback.service';
 import { AuthService } from '../../../../../shared/services/auth.service';
 import { Destroyable } from '../../../../../shared/utils/destroyable';
 import { apiErrorMessage } from '../../../../../shared/utils/api-error-message';
-import { ReadRewardToastComponent } from '../../../../../shared/components/read-reward-toast/read-reward-toast.component';
 import { LoginRequiredDialogComponent } from '../../../../../shared/components/login-required-dialog/login-required-dialog.component';
 import { ConfirmDialogComponent } from '../../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { commentXpPoints } from '../../../../../shared/utils/write-xp-feedback';
+import { BadgeApiItem, UserLevel } from '../../../../../shared/interface/home.interface';
 import { CommentItemComponent, CommentTargetKind } from '../comment-item/comment-item.component';
 import { CommentInputComponent } from '../comment-input/comment-input.component';
 
@@ -61,6 +62,7 @@ export class CommentsSectionComponent extends Destroyable implements OnInit {
   private readonly homeService = inject(HomeService);
   private readonly feedback = inject(FeedbackService);
   private readonly missionFeedback = inject(MissionFeedbackService);
+  private readonly celebration = inject(CelebrationService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly auth = inject(Auth);
@@ -276,22 +278,15 @@ export class CommentsSectionComponent extends Destroyable implements OnInit {
           this.homeService.invalidateHomeFeedCache();
         }
 
-        this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
-
         const commentXp = commentXpPoints(res.rewards);
-        if (commentXp != null) {
-          try {
-            this.snackBar.openFromComponent(ReadRewardToastComponent, {
-              data: { points: commentXp },
-              duration: 3500,
-              horizontalPosition: 'right',
-              verticalPosition: 'bottom',
-              panelClass: ['read-reward-snackbar'],
-            });
-          } catch {
-            this.feedback.showSuccess(`+${commentXp} XP por comentar!`);
-          }
-        }
+        this.celebration.celebrateWrite({
+          missions: res.missions,
+          rewards: res.rewards,
+          badges: res.badges as BadgeApiItem[] | undefined,
+          level: res.level as UserLevel | null | undefined,
+          user: res.user,
+          xpToast: commentXp != null ? { points: commentXp } : null,
+        });
       },
       error: (err: unknown) => {
         this.submitting.set(false);
@@ -342,7 +337,11 @@ export class CommentsSectionComponent extends Destroyable implements OnInit {
           next: (res) => {
             this.comments.update((list) => list.filter((c) => c.id !== commentId));
             this.lastDeletedCommentId.set(commentId);
-            this.missionFeedback.handleMissionsUpdate(res?.missions, res?.rewards);
+            this.celebration.celebrateWrite({
+              missions: res?.missions,
+              rewards: res?.rewards,
+              user: res?.user,
+            });
           },
           error: (err: unknown) => {
             this.feedback.showError(apiErrorMessage(err, 'Não foi possível excluir o comentário.'));
@@ -361,7 +360,7 @@ export class CommentsSectionComponent extends Destroyable implements OnInit {
     if (this.dialogOpen) return;
     this.dialogOpen = true;
     const ref = this.dialog.open(LoginRequiredDialogComponent, {
-      data: { points: 1, actionLabel: 'comentar' },
+      data: { action: 'comment', xpAmount: 1, returnUrl: undefined },
     });
     ref.afterClosed().pipe(takeUntil(this.destroy$)).subscribe(() => {
       this.dialogOpen = false;

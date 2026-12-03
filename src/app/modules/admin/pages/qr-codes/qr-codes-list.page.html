@@ -73,9 +73,9 @@
 
   @if (previewDataUrl(); as src) {
   <div class="qr-preview-backdrop" (click)="closePreview()" role="presentation">
-    <div class="qr-preview" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Prévia do QR Code">
+    <div class="qr-preview" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Prévia do cartaz com QR Code">
       <h2>{{ previewLabel() }}</h2>
-      <img [src]="src" alt="QR Code" width="280" height="280" />
+      <img class="qr-preview__flyer" [src]="src" alt="Cartaz com QR Code" width="360" height="480" />
       <button type="button" class="btn-primary" (click)="closePreview()">Fechar</button>
     </div>
   </div>

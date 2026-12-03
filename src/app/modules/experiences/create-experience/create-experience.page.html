@@ -70,7 +70,7 @@
     <section class="create-exp__category" aria-label="Categorias">
       <span class="create-exp__category-label">Categorias</span>
       @if (categoriesLoading()) {
-      <p class="create-exp__category-hint">A carregar categorias…</p>
+      <p class="create-exp__category-hint">Carregando categorias…</p>
       } @else if (categories().length === 0) {
       <p class="create-exp__category-hint">Nenhuma categoria disponível.</p>
       } @else {

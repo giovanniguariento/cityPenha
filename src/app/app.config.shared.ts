@@ -1,5 +1,7 @@
 import { ApplicationConfig, LOCALE_ID, provideZoneChangeDetection } from '@angular/core';
 import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
 import { HttpRequest, provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   provideClientHydration,
@@ -8,6 +10,8 @@ import {
 } from '@angular/platform-browser';
 import { authApiInterceptor } from './core/interceptors/auth-api.interceptor';
 import { ssrTimeoutInterceptor } from './core/interceptors/ssr-timeout.interceptor';
+
+registerLocaleData(localePt, 'pt-BR');
 
 /**
  * Public, cacheable content endpoints. Serializing these lets the browser

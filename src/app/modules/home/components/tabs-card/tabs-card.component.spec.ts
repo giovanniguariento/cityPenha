@@ -5,8 +5,8 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { Post } from '../../../../shared/interface/home.interface';
 import { LoginRequiredDialogComponent } from '../../../../shared/components/login-required-dialog/login-required-dialog.component';
+import { CelebrationService } from '../../../../shared/services/celebration.service';
 import { FeedbackService } from '../../../../shared/services/feedback.service';
-import { MissionFeedbackService } from '../../../../shared/services/mission-feedback.service';
 import { HomeService } from '../../services/home.service';
 import { TabsCardComponent } from './tabs-card.component';
 
@@ -35,7 +35,7 @@ describe('TabsCardComponent', () => {
     Pick<HomeService, 'getDefaultSavedFolderId' | 'addPostToFolder' | 'removePostFromFolder'>
   >;
   let feedback: jasmine.SpyObj<Pick<FeedbackService, 'showError' | 'showSuccess' | 'showComingSoon'>>;
-  let missionFeedback: jasmine.SpyObj<Pick<MissionFeedbackService, 'handleMissionsUpdate'>>;
+  let celebration: jasmine.SpyObj<Pick<CelebrationService, 'celebrateWrite'>>;
   let currentUser: { uid: string } | null;
 
   async function setup(user: { uid: string } | null, initial: Post = card()): Promise<void> {
@@ -52,7 +52,7 @@ describe('TabsCardComponent', () => {
       'showSuccess',
       'showComingSoon',
     ]);
-    missionFeedback = jasmine.createSpyObj('MissionFeedbackService', ['handleMissionsUpdate']);
+    celebration = jasmine.createSpyObj('CelebrationService', ['celebrateWrite']);
     home.getDefaultSavedFolderId.and.returnValue(of('folder-saved'));
 
     await TestBed.configureTestingModule({
@@ -70,7 +70,7 @@ describe('TabsCardComponent', () => {
         { provide: MatDialog, useValue: dialog },
         { provide: HomeService, useValue: home },
         { provide: FeedbackService, useValue: feedback },
-        { provide: MissionFeedbackService, useValue: missionFeedback },
+        { provide: CelebrationService, useValue: celebration },
       ],
     }).compileComponents();
 
@@ -89,7 +89,10 @@ describe('TabsCardComponent', () => {
     expect(dialog.open).toHaveBeenCalledWith(
       LoginRequiredDialogComponent,
       jasmine.objectContaining({
-        data: jasmine.objectContaining({ postId: 55 }),
+        data: jasmine.objectContaining({
+          action: 'save',
+          pendingAction: { type: 'save', postId: 55 },
+        }),
       })
     );
   });
@@ -134,5 +137,35 @@ describe('TabsCardComponent', () => {
     expect(title.getAttributeNames().some((n) => n.includes('router') || n === 'tabindex')).toBe(true);
     expect(component.card.categorySlug).toBe('cultura');
     expect(component.card.slug).toBe('festa');
+  });
+
+  describe('XP tag', () => {
+    function xpText(): string {
+      return (fixture.nativeElement.querySelector('.card-meta-top .xp')?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    it('shows "✓ Lido · XP ganho" (not +10 XP) for a viewed card', async () => {
+      await setup({ uid: 'u1' }, card({ viewed: true }));
+      expect(xpText()).toBe('✓ Lido · XP ganho');
+      expect(xpText()).not.toContain('+10 XP');
+    });
+
+    it('shows the default +10 XP for an unread card', async () => {
+      await setup({ uid: 'u1' }, card({ viewed: false }));
+      expect(xpText()).toBe('+10 XP');
+    });
+
+    it('shows the card xpPerRead for an unread card', async () => {
+      await setup({ uid: 'u1' }, card({ xpPerRead: 25 }));
+      expect(xpText()).toBe('+25 XP');
+    });
+
+    it('shows "✓ Lido · XP ganho" for a viewed ad', async () => {
+      await setup({ uid: 'u1' }, card({ viewed: true, type: 'anuncio' }));
+      expect(xpText()).toBe('✓ Lido · XP ganho');
+      expect(xpText()).not.toContain('+10 XP');
+    });
   });
 });

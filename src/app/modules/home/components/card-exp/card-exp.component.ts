@@ -66,7 +66,7 @@ export class CardExpComponent {
       this.router.navigate(['/missions']);
     } else {
       this.dialog.open(LoginRequiredDialogComponent, {
-        data: { isMissionsGateContext: true }
+        data: { action: 'missions' },
       });
     }
   }

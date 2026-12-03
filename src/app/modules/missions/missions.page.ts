@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { NavComponent } from '../../shared/components/nav/nav.component';
@@ -8,54 +16,21 @@ import { MissionApiItem } from '../../shared/interface/home.interface';
 import { MissionFeedbackService } from '../../shared/services/mission-feedback.service';
 import { SeoService } from '../../shared/services/seo.service';
 import { SITE_URL } from '../../shared/constants/site-url';
+import {
+  MappedMissionCard,
+  apiMissionToMissionCard,
+} from '../../shared/utils/mission-display';
 
-export interface Mission {
-  id: string;
-  key: string;
-  title: string;
-  description: string;
-  target: number;
-  coinReward: number;
-  xpReward: number;
-  progress: number;
-  completed: boolean;
-  completedAt: string | null;
-  icon: 'article' | 'globe' | 'bookmark' | 'profile';
-  route: string;
+export type Mission = MappedMissionCard;
+
+/** @deprecated Prefer `apiMissionToMissionCard` — kept as a thin alias for existing imports/tests. */
+export function apiMissionToMission(item: MissionApiItem): Mission {
+  return apiMissionToMissionCard(item);
 }
 
-function apiMissionToMission(item: MissionApiItem): Mission {
-  const key = item.key.toLowerCase();
-  const description = item.description ?? '';
-  let icon: Mission['icon'] = 'article';
-  let route = '/home';
-  if (key.includes('read_7_days') || key.includes('frequen')) {
-    icon = 'globe';
-    route = '/frequencia';
-  } else if (key.includes('read_') || key.includes('post')) {
-    icon = 'article';
-    route = '/home';
-  } else if (key.includes('save') || key.includes('bookmark')) {
-    icon = 'bookmark';
-    route = '/favorites';
-  } else if (key.includes('profile') || key.includes('perfil')) {
-    icon = 'profile';
-    route = '/profile';
-  }
-  return {
-    id: item.id,
-    key: item.key,
-    title: item.title,
-    description,
-    target: item.target,
-    coinReward: item.coinReward,
-    xpReward: item.xpReward,
-    progress: item.progress,
-    completed: item.completed,
-    completedAt: item.completedAt,
-    icon,
-    route,
-  };
+function formatMissionCount(count: number): string {
+  if (count === 1) return '1 missão';
+  return `${count} missões`;
 }
 
 @Component({
@@ -72,10 +47,26 @@ export class MissionsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly seoService = inject(SeoService);
 
-  readonly badgeName = 'Novo explorador';
   readonly missions = signal<Mission[]>([]);
+  readonly badgeName = signal<string | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+
+  readonly introText = computed(() => {
+    if (this.loading()) {
+      return 'Carregando missões…';
+    }
+    const list = this.missions();
+    if (list.length === 0) {
+      return 'Complete missões ativas para ganhar XP, moedas e medalhas.';
+    }
+    const countLabel = formatMissionCount(list.length);
+    const badge = this.badgeName();
+    if (badge) {
+      return `Complete as ${countLabel} e desbloqueie a insígnia de ${badge}.`;
+    }
+    return `Complete as ${countLabel} ativas para ganhar XP, moedas e medalhas.`;
+  });
 
   ngOnInit(): void {
     this.seoService.setNoIndexPage({
@@ -90,13 +81,12 @@ export class MissionsPage implements OnInit {
       .subscribe({
         next: (missions) => {
           this.loading.set(false);
-          if (Array.isArray(missions) && missions.length > 0) {
-            this.missionFeedback.seed(missions);
-            this.missions.set(missions.map(apiMissionToMission));
-          } else {
-            this.missionFeedback.seed(missions);
-            this.missions.set([]);
-          }
+          this.missionFeedback.seed(missions);
+          const mapped = Array.isArray(missions)
+            ? missions.map((item) => apiMissionToMissionCard(item))
+            : [];
+          this.missions.set(mapped);
+          this.badgeName.set(null);
           this.error.set(null);
         },
         error: () => {

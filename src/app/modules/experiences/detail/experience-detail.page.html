@@ -1,5 +1,5 @@
 @if (loading()) {
-  <div class="exp-detail-skeleton" aria-busy="true" aria-label="A carregar experiência">
+  <div class="exp-detail-skeleton" aria-busy="true" aria-label="Carregando experiência">
     <div class="exp-detail-skeleton__hero exp-detail-skeleton--pulse"></div>
     <div class="exp-detail-skeleton__body">
       <div class="exp-detail-skeleton__badge exp-detail-skeleton--pulse"></div>
@@ -36,6 +36,27 @@
     <h1 class="exp-detail__title">{{ experience()!.title }}</h1>
 
     <app-experience-event-meta [meta]="experience()!.meta" [compact]="false" />
+
+    @if (showCheckInCard()) {
+      <section
+        class="exp-checkin-card"
+        [class.exp-checkin-card--done]="checkedInToday()"
+        data-tour="experience-checkin-card"
+        aria-label="Status do check-in"
+      >
+        <p class="exp-checkin-card__status">{{ checkInGuidance() }}</p>
+        @if (!checkedInToday()) {
+          <button
+            type="button"
+            class="exp-checkin-card__scan"
+            (click)="onQrClick()"
+            aria-label="Abrir scanner de QR Code"
+          >
+            Escanear QR
+          </button>
+        }
+      </section>
+    }
 
     <section class="exp-detail__description" aria-labelledby="exp-desc-heading">
       <h2 id="exp-desc-heading" class="exp-detail__section-title">Descrição do evento</h2>

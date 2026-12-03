@@ -3,8 +3,11 @@
 .app-profile-page-header {
   background-color: v.$brand-primary;
   color: #ffffff;
-  padding: 16px 20px 28px;
+  padding: 16px 16px 28px;
   text-align: center;
+  /* Keep Extrato + 4 tabs from clipping the active pill off-screen. */
+  overflow-x: clip;
+  min-width: 0;
 }
 
 .app-profile-page-header__top {

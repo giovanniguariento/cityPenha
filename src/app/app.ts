@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { RouterModule, RouterOutlet } from '@angular/router';
 import { StoreData } from './shared/store/store';
+import { CelebrationService } from './shared/services/celebration.service';
+import { GamificationStateService } from './shared/services/gamification-state.service';
 import { MissionFeedbackService } from './shared/services/mission-feedback.service';
 import { PwaService } from './shared/services/pwa.service';
 import { InstallPromptComponent } from './shared/components/install-prompt/install-prompt.component';
@@ -19,6 +21,8 @@ export class App implements OnInit {
 
   constructor() {
     inject(MissionFeedbackService);
+    inject(GamificationStateService);
+    inject(CelebrationService);
   }
 
   ngOnInit(): void {

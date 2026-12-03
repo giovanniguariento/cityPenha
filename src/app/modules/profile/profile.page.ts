@@ -5,6 +5,7 @@ import {
   Component,
   ElementRef,
   HostListener,
+  PLATFORM_ID,
   ViewChild,
   computed,
   effect,
@@ -17,8 +18,9 @@ import { LegalFooterComponent } from '../../shared/components/legal-footer/legal
 import { ProfilePageHeaderComponent } from '../../shared/components/profile-page-header/profile-page-header.component';
 import { AuthService } from '../../shared/services/auth.service';
 import { UserStateService } from '../../core/state/user-state.service';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { catchError, distinctUntilChanged, of, switchMap, takeUntil, tap } from 'rxjs';
 import {
   User,
@@ -27,21 +29,36 @@ import {
   UserMePayload,
   MissionApiItem,
   BadgeApiItem,
+  UserLevelProgressSnapshot,
+  UserLedgerItem,
 } from '../../shared/interface/home.interface';
 import { HomeService } from '../home/services/home.service';
 import { MissionFeedbackService } from '../../shared/services/mission-feedback.service';
 import { apiErrorMessage } from '../../shared/utils/api-error-message';
 import { OnboardingService } from '../../shared/services/onboarding.service';
+import { FeedbackService } from '../../shared/services/feedback.service';
 import { SeoService } from '../../shared/services/seo.service';
 import { SITE_URL } from '../../shared/constants/site-url';
+import {
+  levelNextStepLabel,
+  missionsBandPercent,
+  xpBandPercent,
+} from '../../shared/utils/level-progress-label';
+import {
+  MappedMissionCard,
+  apiMissionToMissionCard,
+} from '../../shared/utils/mission-display';
+import { BadgeDetailDialogComponent } from './badge-detail-dialog/badge-detail-dialog.component';
 
-type ProfileTab = 'geral' | 'missoes' | 'loja';
+type ProfileTab = 'geral' | 'missoes' | 'extrato' | 'loja';
+
+const LEDGER_PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-profile',
   imports: [NavComponent, LegalFooterComponent, CommonModule, RouterLink, ProfilePageHeaderComponent],
   templateUrl: './profile.page.html',
-  styleUrl: './profile.page.scss',
+  styleUrls: ['./profile.page.scss', './profile.page.tabs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ProfilePage extends Destroyable implements AfterViewInit {
@@ -51,10 +68,15 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
   private readonly homeService = inject(HomeService);
   private readonly missionFeedback = inject(MissionFeedbackService);
   private readonly onboarding = inject(OnboardingService);
+  private readonly feedback = inject(FeedbackService);
   private readonly seo = inject(SeoService);
+  private readonly dialog = inject(MatDialog);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly platformId = inject(PLATFORM_ID);
   private static readonly XP_ICON = 'assets/xp-icon.svg';
   private static readonly MISSION_ICON = 'assets/mission-icon.svg';
+  private static readonly COIN_ICON = 'assets/coin-icon.svg';
+  private static readonly CALENDAR_ICON = 'assets/calendar-icon.svg';
 
   /** Lado do viewBox SVG do anel — deve bater com o `.avatar-wrapper` em px. */
   private static readonly RING_SIZE = 160;
@@ -107,20 +129,43 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
 
   /**
    * Progresso (0–100) do nível atual até o próximo nível.
-   * Atualizado a partir de `levelProgress.percentage` em GET /user/me.
-   * Mantém um valor inicial simbólico enquanto a API não responde.
+   * Starts at 0 until GET /user/me arrives (no fake placeholder).
    */
-  readonly levelProgress = signal<number>(60);
+  readonly levelProgress = signal<number>(0);
+  readonly levelProgressDetail = signal<UserLevelProgressSnapshot | null>(null);
   readonly activeTab = signal<ProfileTab>('geral');
+
+  /** Extrato (P1-09): lazy-loaded on first tab activation. */
+  readonly ledgerItems = signal<UserLedgerItem[]>([]);
+  readonly ledgerNextCursor = signal<string | null>(null);
+  readonly ledgerLoading = signal(false);
+  readonly ledgerLoadingMore = signal(false);
+  readonly ledgerError = signal<string | null>(null);
+  readonly ledgerLoaded = signal(false);
   readonly missions = signal<MissionApiItem[]>([]);
+  readonly missionCards = computed(() =>
+    this.missions().map((item) => apiMissionToMissionCard(item))
+  );
   readonly badges = signal<BadgeApiItem[]>([]);
+  /** All badges: earned first, then locked by highest progress ratio. */
   readonly medalSlots = computed(() => {
-    const maxSlots = 4;
-    const list = this.badges()
-      .filter((badge) => badge.earned)
-      .slice(0, maxSlots);
-    return Array.from({ length: maxSlots }, (_, index) => list[index] ?? null);
+    const list = [...this.badges()];
+    list.sort((a, b) => {
+      if (a.earned !== b.earned) return a.earned ? -1 : 1;
+      if (a.earned && b.earned) {
+        const aAt = a.earnedAt ? Date.parse(a.earnedAt) : 0;
+        const bAt = b.earnedAt ? Date.parse(b.earnedAt) : 0;
+        return bAt - aAt;
+      }
+      return this.badgeProgressRatio(b) - this.badgeProgressRatio(a);
+    });
+    return list;
   });
+
+  readonly xpBarPercent = computed(() => xpBandPercent(this.levelProgressDetail()));
+  readonly missionsBarPercent = computed(() => missionsBandPercent(this.levelProgressDetail()));
+  readonly levelNextStep = computed(() => levelNextStepLabel(this.levelProgressDetail()));
+  readonly showLevelBars = computed(() => this.levelProgressDetail()?.nextLevel != null);
 
   stats: UserStat[] = [];
 
@@ -130,6 +175,7 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
   /** Shown when the user can create short posts / articles. */
   readonly canCreatePosts = signal(false);
   readonly canCreateExperiences = signal(false);
+  readonly canCreateQrCodes = signal(false);
 
   constructor() {
     super();
@@ -166,6 +212,7 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
             this.stats = [];
             this.canCreatePosts.set(false);
             this.canCreateExperiences.set(false);
+            this.canCreateQrCodes.set(false);
             this.apiLoading.set(false);
             this.apiError.set(null);
             return of<UserMePayload | null>(null);
@@ -197,7 +244,11 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
       });
   }
 
-  // localStorage access moved to UserStateService
+  private badgeProgressRatio(badge: BadgeApiItem): number {
+    if (badge.threshold == null || badge.threshold <= 0) return 0;
+    const progress = badge.progress ?? 0;
+    return progress / badge.threshold;
+  }
 
   private formatDateBR(date?: string | null): string {
     if (!date) return '—';
@@ -212,10 +263,10 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
     const missionsLabel = completedMissionsCount === 1 ? 'Missão' : 'Missões';
 
     return [
-      { value: String(completedMissionsCount), label: missionsLabel, icon: ProfilePage.MISSION_ICON, color: '#ff3b30' },
-      { value: String(u.xp ?? 0), label: 'Total de XP', icon: ProfilePage.XP_ICON, color: '#ff3b30' },
-      { value: String(u.coins ?? 0), label: 'Moedas', icon: '🪙', color: '#ff3b30' },
-      { value: this.formatDateBR(u.createdAt), label: 'Membro desde', icon: '📅', color: '#ff3b30' }
+      { value: String(completedMissionsCount), label: missionsLabel, icon: ProfilePage.MISSION_ICON, color: '#ff1500' },
+      { value: String(u.xp ?? 0), label: 'Total de XP', icon: ProfilePage.XP_ICON, color: '#ff1500' },
+      { value: String(u.coins ?? 0), label: 'Moedas', icon: ProfilePage.COIN_ICON, color: '#ff1500' },
+      { value: this.formatDateBR(u.createdAt), label: 'Membro desde', icon: ProfilePage.CALENDAR_ICON, color: '#ff1500' }
     ];
   }
 
@@ -230,10 +281,12 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
     }));
     this.canCreatePosts.set(u.canCreatePosts === true);
     this.canCreateExperiences.set(u.canCreateExperiences === true);
+    this.canCreateQrCodes.set(u.canCreateQrCodes === true);
     const missionsCount = Number(res.completedMissionsCount ?? 0);
     this.stats = this.buildStats(u, missionsCount);
     this.missions.set(res.missions ?? []);
     this.badges.set(res.badges ?? []);
+    this.levelProgressDetail.set(res.levelProgress ?? null);
     this.levelProgress.set(this.computeLevelProgress(res));
   }
 
@@ -247,6 +300,15 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
       return Math.max(0, Math.min(100, Math.round(directPercentage)));
     }
     return 0;
+  }
+
+  /** Initials fallback when the user has no avatar photo URL. */
+  avatarInitials(): string {
+    const name = this.user().name?.trim() || '';
+    if (!name) return '?';
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   }
 
   // helper used by template to decide if icon is an asset path
@@ -263,11 +325,115 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
     return badge.title.trim().charAt(0).toUpperCase() || '?';
   }
 
-  setTab(tab: ProfileTab): void {
-    this.activeTab.set(tab);
+  badgeProgressLabel(badge: BadgeApiItem): string {
+    if (badge.threshold == null || badge.threshold <= 0) return '';
+    return `${badge.progress ?? 0}/${badge.threshold}`;
   }
 
-  progressPercent(mission: MissionApiItem): number {
+  badgeMiniPercent(badge: BadgeApiItem): number {
+    if (badge.threshold == null || badge.threshold <= 0) return 0;
+    return Math.max(0, Math.min(100, Math.round(((badge.progress ?? 0) / badge.threshold) * 100)));
+  }
+
+  openBadgeDetail(badge: BadgeApiItem): void {
+    this.dialog.open(BadgeDetailDialogComponent, {
+      data: { badge },
+      width: '360px',
+      autoFocus: 'dialog',
+    });
+  }
+
+  setTab(tab: ProfileTab): void {
+    this.activeTab.set(tab);
+    if (tab === 'extrato' && !this.ledgerLoaded() && !this.ledgerLoading()) {
+      this.loadLedger();
+    }
+  }
+
+  /** First page of the Extrato (also used by "Tentar novamente"). */
+  loadLedger(): void {
+    if (this.ledgerLoading()) return;
+    this.ledgerLoading.set(true);
+    this.ledgerError.set(null);
+    this.homeService
+      .getMyLedger({ limit: LEDGER_PAGE_SIZE })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (page) => {
+          this.ledgerItems.set(page?.items ?? []);
+          this.ledgerNextCursor.set(page?.nextCursor ?? null);
+          this.ledgerLoaded.set(true);
+          this.ledgerLoading.set(false);
+          this.cdr.markForCheck();
+        },
+        error: (err: unknown) => {
+          this.ledgerError.set(apiErrorMessage(err, 'Não foi possível carregar o extrato.'));
+          this.ledgerLoading.set(false);
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  /** "Carregar mais" — appends the next cursor page. */
+  loadMoreLedger(): void {
+    const cursor = this.ledgerNextCursor();
+    if (!cursor || this.ledgerLoadingMore()) return;
+    this.ledgerLoadingMore.set(true);
+    this.ledgerError.set(null);
+    this.homeService
+      .getMyLedger({ limit: LEDGER_PAGE_SIZE, cursor })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (page) => {
+          this.ledgerItems.update((items) => [...items, ...(page?.items ?? [])]);
+          this.ledgerNextCursor.set(page?.nextCursor ?? null);
+          this.ledgerLoadingMore.set(false);
+          this.cdr.markForCheck();
+        },
+        error: (err: unknown) => {
+          this.ledgerError.set(apiErrorMessage(err, 'Não foi possível carregar o extrato.'));
+          this.ledgerLoadingMore.set(false);
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  /** Retry the failed request: next page when the list is already populated, else the first page. */
+  retryLedger(): void {
+    if (this.ledgerLoaded() && this.ledgerNextCursor()) {
+      this.loadMoreLedger();
+    } else {
+      this.loadLedger();
+    }
+  }
+
+  ledgerDeltaLabels(item: UserLedgerItem): string[] {
+    const labels: string[] = [];
+    const fmt = (n: number): string => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
+    if (item.xpDelta) labels.push(`${fmt(item.xpDelta)} XP`);
+    if (item.coinsDelta) {
+      labels.push(`${fmt(item.coinsDelta)} ${Math.abs(item.coinsDelta) === 1 ? 'moeda' : 'moedas'}`);
+    }
+    return labels;
+  }
+
+  ledgerIsNegative(item: UserLedgerItem): boolean {
+    return item.reason === 'revoked' || item.xpDelta < 0 || item.coinsDelta < 0;
+  }
+
+  ledgerDate(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  progressPercent(mission: MissionApiItem | MappedMissionCard): number {
     if (!mission.target) {
       return 0;
     }
@@ -307,6 +473,38 @@ export class ProfilePage extends Destroyable implements AfterViewInit {
   /** Reabre o tour de onboarding a partir do perfil ("Como funciona"). */
   replayTour(): void {
     this.onboarding.start();
+  }
+
+  async onShareClick(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    const url = `${SITE_URL}/profile`;
+    const title = this.user().name
+      ? `Perfil de ${this.user().name} no CityPenha`
+      : 'Meu perfil no CityPenha';
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title, url, text: title });
+        return;
+      }
+    } catch {
+      // Cancelled or unsupported — fall through to clipboard.
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      this.feedback.showSuccess('Link copiado!');
+    } catch {
+      this.feedback.showError('Não foi possível compartilhar o perfil.');
+    }
+  }
+
+  onSettingsClick(): void {
+    this.feedback.showComingSoon('Configurações');
+  }
+
+  onEditBadgesClick(): void {
+    this.feedback.showComingSoon('Editar medalhas');
   }
 
   logout(): void {

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Auth } from '@angular/fire/auth';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { BehaviorSubject, firstValueFrom, Observable } from 'rxjs';
+import { AuthIntentService } from '../shared/services/auth-intent.service';
 import { AuthService } from '../shared/services/auth.service';
 import { authGuard } from './auth.guard';
 
@@ -20,24 +21,27 @@ describe('authGuard', () => {
         { provide: Router, useValue: router },
         { provide: Auth, useValue: { authStateReady: () => authStateReady() } },
         { provide: AuthService, useValue: { user$ } },
+        AuthIntentService,
       ],
     });
   });
 
-  function runGuard(): Promise<boolean> {
+  function runGuard(url = '/profile'): Promise<boolean> {
     const result = TestBed.runInInjectionContext(() =>
-      authGuard({} as ActivatedRouteSnapshot, { url: '/favorites' } as RouterStateSnapshot)
+      authGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot)
     );
     return firstValueFrom(result as Observable<boolean>);
   }
 
-  it('redirects a guest to /login and blocks the route', async () => {
+  it('redirects a guest to /login with returnUrl and blocks the route', async () => {
     user$.next(null);
 
-    const allowed = await runGuard();
+    const allowed = await runGuard('/profile');
 
     expect(allowed).toBe(false);
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/login']);
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/login'], {
+      queryParams: { returnUrl: '/profile' },
+    });
   });
 
   it('allows an authenticated user without redirecting', async () => {

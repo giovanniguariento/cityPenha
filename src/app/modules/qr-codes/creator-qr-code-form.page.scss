@@ -1,0 +1,113 @@
+.creator-qr-form {
+  min-height: 100dvh;
+  background: var(--bg-canvas);
+}
+
+.creator-qr-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px var(--space-30) calc(100px + env(safe-area-inset-bottom));
+}
+
+.creator-qr-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  label {
+    font-family: Lato, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+}
+
+.creator-qr-form__input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: Lato, sans-serif;
+  font-size: 15px;
+  padding: 14px 16px;
+}
+
+.creator-qr-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.creator-qr-form__suggest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg-card);
+
+  li + li {
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  button {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font-family: Lato, sans-serif;
+    color: var(--text-primary);
+
+    span {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+  }
+}
+
+.creator-qr-form__hint {
+  margin: 0;
+  font-family: Lato, sans-serif;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.creator-qr-form__error {
+  font-family: Lato, sans-serif;
+  font-size: 12px;
+  color: var(--brand-primary);
+}
+
+.creator-qr-form__meta {
+  margin: 0;
+  font-family: Lato, sans-serif;
+  font-size: 13px;
+  color: var(--text-secondary);
+
+  code {
+    font-size: 12px;
+    word-break: break-all;
+  }
+}
+
+.creator-qr-form__state {
+  padding: 40px var(--space-30);
+  font-family: Lato, sans-serif;
+  color: var(--text-secondary);
+  text-align: center;
+
+  &--error {
+    color: var(--brand-primary);
+  }
+}

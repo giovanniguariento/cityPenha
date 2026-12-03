@@ -13,7 +13,7 @@ test.beforeAll(() => {
 });
 
 test.describe('mission completed toast', () => {
-  test('read completing e2e_read_1_post shows mission toast and suppresses read XP', async ({
+  test('read completing e2e_read_1_post shows mission toast after XP queue', async ({
     page,
   }) => {
     const missionSeed = page
@@ -45,10 +45,12 @@ test.describe('mission completed toast', () => {
       )
     ).toBeTruthy();
 
+    // Celebration queue shows XP first, then mission. Wait for mission toast.
     await expect(page.getByText('Missão concluída!')).toBeVisible({
-      timeout: 15_000,
+      timeout: 20_000,
     });
     await expect(page.getByText('E2E Ler 1 post')).toBeVisible();
-    await expect(page.getByText(/Você ganhou \d+ pontos!/)).toHaveCount(0);
+    // After mission snack is up, the prior XP toast has already dismissed.
+    await expect(page.getByTestId('read-reward-toast')).toHaveCount(0);
   });
 });

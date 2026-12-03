@@ -9,11 +9,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import QRCode from 'qrcode';
 import { AdminQrCode, AdminQrCodeStatus } from '../../../../shared/interface/admin.interface';
 import { SITE_URL } from '../../../../shared/constants/site-url';
 import { FeedbackService } from '../../../../shared/services/feedback.service';
 import { apiErrorMessage } from '../../../../shared/utils/api-error-message';
+import { composeQrPromoFlyer } from '../../../../shared/utils/compose-qr-promo-flyer';
 import { AdminService } from '../../services/admin.service';
 import {
   AdminRowMenuComponent,
@@ -47,6 +47,9 @@ export class AdminQrCodesListPage {
   );
   readonly previewDataUrl = signal<string | null>(null);
   readonly previewLabel = signal<string | null>(null);
+
+  /** Test seam for flyer composition (spy in unit tests). */
+  composeFlyerFn = composeQrPromoFlyer;
 
   constructor() {
     this.load();
@@ -126,13 +129,8 @@ export class AdminQrCodesListPage {
 
   async showQr(item: AdminQrCode): Promise<void> {
     try {
-      const url = this.qrUrl(item.code);
-      const dataUrl = await QRCode.toDataURL(url, {
-        width: 320,
-        margin: 2,
-        errorCorrectionLevel: 'M',
-      });
-      this.previewDataUrl.set(dataUrl);
+      const flyer = await this.composeFlyerFn(this.qrUrl(item.code));
+      this.previewDataUrl.set(flyer.dataUrl);
       this.previewLabel.set(item.label);
     } catch {
       this.feedback.showError('Não foi possível gerar a imagem do QR Code.');
@@ -146,15 +144,10 @@ export class AdminQrCodesListPage {
 
   async downloadQr(item: AdminQrCode): Promise<void> {
     try {
-      const url = this.qrUrl(item.code);
-      const dataUrl = await QRCode.toDataURL(url, {
-        width: 512,
-        margin: 2,
-        errorCorrectionLevel: 'M',
-      });
+      const flyer = await this.composeFlyerFn(this.qrUrl(item.code));
       const a = document.createElement('a');
-      a.href = dataUrl;
-      a.download = `qr-${item.label.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase() || item.code}.png`;
+      a.href = flyer.dataUrl;
+      a.download = `qr-flyer-${item.label.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase() || item.code}.png`;
       a.click();
       this.feedback.showSuccess('Download iniciado');
     } catch {

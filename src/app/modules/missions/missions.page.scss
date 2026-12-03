@@ -1,23 +1,23 @@
-$text-primary: #1a1a1a;
-$text-gray: #6b6b6b;
-$bg-page: #ffffff;
-$circle-bg: #f2f2f2;
-$accent-red: #ff1500;
+$text-primary: var(--text-primary);
+$text-gray: var(--text-secondary);
+$bg-page: var(--bg-card);
+$circle-bg: var(--bg-muted);
 
 :host {
   display: block;
   min-height: 100vh;
   background-color: $bg-page;
-  font-family: 'Lato', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: Lato, sans-serif;
 }
 
 .missions-page {
-  padding: 14px 38px 100px;
+  padding: 14px 38px var(--space-nav-clearance);
 }
 
 .header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: 16px 0 20px;
 }
 
@@ -120,9 +120,22 @@ $accent-red: #ff1500;
   align-items: center;
   justify-content: center;
   color: $text-primary;
+  overflow: hidden;
 
-  svg {
+  svg,
+  .material-icons {
     flex-shrink: 0;
+  }
+
+  .material-icons {
+    font-size: 22px;
+    color: #626262;
+  }
+
+  &__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
 
@@ -140,10 +153,69 @@ $accent-red: #ff1500;
   color: #737373;
 }
 
+.mission-category {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #a0a0a0;
+}
+
 .mission-desc {
   font-size: 12px;
   line-height: 1.35;
   color: #959595;
+}
+
+.mission-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mission-count {
+  color: var(--brand-primary);
+}
+
+.mission-rewards {
+  color: var(--text-primary);
+}
+
+.mission-chip {
+  background: var(--bg-chip-warm);
+  color: var(--brand-primary);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.mission-done {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.mission-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+  overflow: hidden;
+  margin-top: 2px;
+
+  &__fill {
+    height: 100%;
+    background: var(--brand-primary);
+    border-radius: var(--radius-pill);
+  }
+}
+
+.mission-reversible {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
 }
 
 .mission-item.completed {
@@ -167,7 +239,24 @@ $accent-red: #ff1500;
   color: #C4C4C4;
 
   &.checked {
-    background-color: $accent-red;
-    color: #fff;
+    background-color: var(--brand-primary);
+    color: var(--brand-foreground);
   }
+}
+.help-link,
+.help-footer a {
+  color: var(--brand-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.help-link {
+  font-size: 0.9rem;
+}
+
+.help-footer {
+  margin: 28px 0 0;
+  font-size: 0.9rem;
+  color: $text-gray;
+  line-height: 1.5;
 }

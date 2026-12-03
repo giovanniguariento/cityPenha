@@ -1,0 +1,359 @@
+$text-dark: var(--text-primary);
+$text-gray: var(--text-secondary);
+
+.medals-section {
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+
+    h2 {
+      font-size: 1.1rem;
+      color: $text-dark;
+      margin: 0;
+    }
+
+    .edit-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--brand-primary);
+      font-size: 0.85rem;
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  }
+
+  .medals-empty {
+    margin: 8px 0 0;
+    color: $text-gray;
+    font-size: 0.9rem;
+  }
+
+  .medals-container {
+    background: linear-gradient(135deg, var(--brand-primary), #ff2a00);
+    padding: 20px;
+    border-radius: var(--radius-xl);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px 16px;
+    box-sizing: border-box;
+    /* overflow:hidden + radius clips corner medals unless padding clears the curve */
+    overflow: hidden;
+
+    .medal-slot {
+      width: 64px;
+      min-height: 86px;
+      border: none;
+      border-radius: 14px;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: inherit;
+      flex: 0 0 auto;
+      box-sizing: border-box;
+      position: relative;
+
+      &--locked {
+        .medal-image,
+        .medal-fallback {
+          filter: grayscale(1);
+          opacity: 0.72;
+        }
+
+        .medal-lock {
+          position: absolute;
+          top: 2px;
+          right: 2px;
+          width: 14px;
+          height: 14px;
+        }
+      }
+
+      .medal-image {
+        width: 50px;
+        height: 55px;
+        object-fit: contain;
+        display: block;
+        flex-shrink: 0;
+      }
+
+      .medal-fallback {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        border: 2px solid rgba(255, 255, 255, 0.7);
+        color: #fff;
+        font-size: 20px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .medal-progress {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+
+        &__label {
+          font-size: 0.62rem;
+          font-weight: 700;
+          color: #fff;
+          line-height: 1;
+        }
+
+        &__bar {
+          width: 100%;
+          height: 4px;
+          border-radius: var(--radius-pill);
+          background: rgba(255, 255, 255, 0.28);
+          overflow: hidden;
+        }
+
+        &__fill {
+          display: block;
+          height: 100%;
+          background: #fff;
+          border-radius: var(--radius-pill);
+        }
+      }
+    }
+  }
+}
+
+.missions-section {
+  .missions-header {
+    margin-bottom: 10px;
+
+    h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: Lato, sans-serif;
+    }
+  }
+
+  .missions-empty {
+    margin: 16px 0 0;
+    color: $text-gray;
+    font-size: 0.9rem;
+  }
+
+  .mission-progress-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .mission-progress-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+  }
+
+  .mission-progress-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .mission-progress-top {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .mission-progress-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .mission-progress-title {
+    margin: 0;
+    font-family: Lato, sans-serif;
+    font-size: 12px;
+    line-height: 1.2;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .mission-progress-category {
+    display: inline-block;
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .mission-progress-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--brand-primary);
+  }
+
+  .mission-progress-rewards {
+    color: var(--text-primary);
+  }
+
+  .mission-progress-chip {
+    background: var(--bg-chip-warm);
+    color: var(--brand-primary);
+    border-radius: var(--radius-pill);
+    padding: 2px 8px;
+    font-size: 10px;
+  }
+
+  .mission-progress-done {
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .mission-progress-reversible {
+    margin: 8px 0 0;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  /* Thin progress bar aligned with /missions */
+  .mission-progress-bar {
+    position: relative;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-muted);
+    overflow: hidden;
+  }
+
+  .mission-progress-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--brand-primary);
+  }
+
+  .mission-progress-text,
+  .mission-progress-text--zero,
+  .mission-progress-check {
+    display: none;
+  }
+
+  .mission-progress-card.completed .mission-progress-title {
+    color: var(--text-muted);
+    text-decoration: line-through;
+  }
+}
+
+.ledger-section {
+  .ledger-list {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ledger-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+
+    &__main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    &__label {
+      font-weight: 600;
+      color: $text-dark;
+    }
+
+    &__date {
+      font-size: 0.8rem;
+      color: $text-gray;
+    }
+
+    &__tag {
+      align-self: flex-start;
+      padding: 1px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-chip-warm);
+      color: var(--danger);
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    &__deltas {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      flex-shrink: 0;
+      color: var(--success);
+    }
+
+    &--negative .ledger-item__deltas {
+      color: var(--danger);
+    }
+  }
+
+  .ledger-error {
+    margin: 0 0 12px;
+    color: var(--danger);
+    font-size: 0.9rem;
+
+    p {
+      margin: 0 0 8px;
+    }
+  }
+
+  .ledger-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--brand-primary);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--brand-primary);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+}

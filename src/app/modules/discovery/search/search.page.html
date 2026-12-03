@@ -33,7 +33,7 @@
       <button type="button" class="dsearch__alert-retry" (click)="retry()">Tentar novamente</button>
     </div>
     } @else if (loading()) {
-    <div class="dsearch__skeleton" aria-busy="true" aria-label="A carregar resultados">
+    <div class="dsearch__skeleton" aria-busy="true" aria-label="Carregando resultados">
       @for (_ of [1, 2, 3, 4, 5]; track $index) {
       <div class="dsearch__skeleton-row">
         <div class="dsearch__skeleton-line dsearch__skeleton-line--title dsearch__skeleton--pulse"></div>

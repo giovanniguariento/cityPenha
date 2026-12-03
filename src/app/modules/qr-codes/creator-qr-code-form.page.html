@@ -1,0 +1,106 @@
+<div class="create-post create-post--composer creator-qr-form">
+  <header class="create-post__top create-post__top--light">
+    <button type="button" class="create-post__icon-btn" (click)="onBack()" aria-label="Voltar">
+      <img src="assets/back-dark.svg" alt="" width="24" height="24" />
+    </button>
+    <h1 class="visually-hidden">{{ title() }}</h1>
+    <img class="create-post__logo" [src]="logoUrl" alt="" width="96" height="32" />
+    <button
+      type="button"
+      class="create-post__share"
+      [disabled]="submitting() || form.invalid || form.disabled"
+      (click)="onSubmit()"
+    >
+      @if (submitting()) { Salvando… } @else { Salvar }
+    </button>
+  </header>
+
+  @if (loading()) {
+  <p class="creator-qr-form__state" aria-busy="true">Carregando…</p>
+  } @else if (error()) {
+  <p class="creator-qr-form__state creator-qr-form__state--error">{{ error() }}</p>
+  } @else {
+  <form class="creator-qr-form__body" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <div class="creator-qr-form__field">
+      <label for="cqr-exp">Evento</label>
+      <input
+        id="cqr-exp"
+        class="creator-qr-form__input"
+        type="search"
+        formControlName="experienceSearch"
+        placeholder="Buscar nas suas experiências…"
+        (input)="onSearchInput($any($event.target).value)"
+        (focus)="onSearchInput(form.controls.experienceSearch.value)"
+        autocomplete="off"
+      />
+      @if (isNew() && experienceResults().length > 0) {
+      <ul class="creator-qr-form__suggest" role="listbox">
+        @for (exp of experienceResults(); track exp.id) {
+        <li>
+          <button type="button" (click)="selectExperience(exp)">
+            <strong>{{ exp.title }}</strong>
+            <span>+{{ exp.xpReward }} XP · {{ exp.meta.dateLabel }}</span>
+          </button>
+        </li>
+        }
+      </ul>
+      }
+      @if (selectedExperience(); as sel) {
+      <span class="creator-qr-form__hint">Selecionado: {{ sel.title }}</span>
+      }
+      @if (form.controls.experienceId.touched && form.controls.experienceId.invalid) {
+      <span class="creator-qr-form__error">Selecione um evento seu.</span>
+      }
+    </div>
+
+    <div class="creator-qr-form__field">
+      <label for="cqr-label">Nome / local</label>
+      <input
+        id="cqr-label"
+        class="creator-qr-form__input"
+        type="text"
+        formControlName="label"
+        maxlength="191"
+      />
+    </div>
+
+    <div class="creator-qr-form__row">
+      <div class="creator-qr-form__field">
+        <label for="cqr-xp">XP</label>
+        <input id="cqr-xp" class="creator-qr-form__input" type="number" min="0" formControlName="xpReward" />
+      </div>
+      <div class="creator-qr-form__field">
+        <label for="cqr-coins">Moedas</label>
+        <input
+          id="cqr-coins"
+          class="creator-qr-form__input"
+          type="number"
+          min="0"
+          formControlName="coinReward"
+        />
+      </div>
+    </div>
+
+    <div class="creator-qr-form__field">
+      <label for="cqr-exp-at">Validade</label>
+      <input
+        id="cqr-exp-at"
+        class="creator-qr-form__input"
+        type="datetime-local"
+        formControlName="expiresAt"
+      />
+    </div>
+
+    @if (existing(); as qr) {
+    <p class="creator-qr-form__meta">
+      Código: <code>{{ qr.code }}</code> · Leituras: {{ qr.scanCount }} · Estado: {{ qr.status }}
+    </p>
+    }
+
+    <p class="creator-qr-form__hint">
+      Cada usuário ganha os pontos deste QR no máximo uma vez por dia (Brasília). Excluir revoga o código; renovar
+      altera só a validade.
+    </p>
+  </form>
+  }
+</div>

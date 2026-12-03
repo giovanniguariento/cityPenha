@@ -23,18 +23,19 @@
       />
       <button
         type="button"
-        class="experiences__search-filter"
-        aria-label="Filtros"
+        class="experiences__search-filter teaser-control"
+        aria-label="Filtros de experiências (em breve)"
         (click)="onFilterClick()"
       >
         <img src="assets/filter-sliders.svg" alt="" width="20" height="20" />
+        <span class="coming-soon-badge">Em breve</span>
       </button>
     </div>
   </header>
 
   <main class="experiences__main">
     @if (loading()) {
-      <div class="experiences__skeleton" aria-busy="true" aria-label="A carregar experiências">
+      <div class="experiences__skeleton" aria-busy="true" aria-label="Carregando experiências">
         <div class="experiences__skeleton-carousel experiences__skeleton--pulse"></div>
         <div class="experiences__skeleton-heading experiences__skeleton--pulse"></div>
         @for (_ of [1, 2, 3]; track $index) {

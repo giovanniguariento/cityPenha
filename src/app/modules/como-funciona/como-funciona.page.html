@@ -1,0 +1,71 @@
+<div class="como-funciona-page">
+  <header class="header">
+    <a class="icon-btn" routerLink="/home" aria-label="Voltar ao início">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M15.84 6.92V8.92H3.84L9.34 14.42L7.92 15.84L0 7.92L7.92 0L9.34 1.42L3.84 6.92H15.84Z"
+          fill="currentColor" />
+      </svg>
+    </a>
+    <h1 class="title">Como funciona</h1>
+    <span class="header-spacer" aria-hidden="true"></span>
+  </header>
+
+  <main class="content">
+    <p class="intro">
+      No CityPenha você ganha <strong>XP</strong> e <strong>Moedas</strong> por participar da comunidade.
+    </p>
+
+    <section class="section" data-testid="section-xp">
+      <h2>XP</h2>
+      <p>
+        Ler uma matéria até o fim vale <strong data-testid="xp-per-read">+{{ xpPerRead() }} XP</strong>.
+        Comentar vale <strong data-testid="xp-per-comment">+{{ xpPerComment() }} XP</strong> por comentário.
+      </p>
+      <p>O XP é permanente e define o seu nível. Cada matéria rende XP uma única vez.</p>
+    </section>
+
+    <section class="section" data-testid="section-moedas">
+      <h2>Moedas</h2>
+      <p>Você ganha Moedas ao completar missões e em check-ins por QR code.</p>
+      <p class="soon" data-testid="redemption-soon">
+        Resgate de Moedas em benefícios de comércios locais
+        <span class="coming-soon-badge">Em breve</span>
+      </p>
+    </section>
+
+    <section class="section" data-testid="section-missoes">
+      <h2>Missões e reversibilidade</h2>
+      <p>
+        Missões dão XP e Moedas quando você completa o objetivo. Veja as ativas em
+        <a routerLink="/missions">Missões</a>.
+      </p>
+      <p>
+        Algumas missões são reversíveis: se você desfizer a ação (por exemplo, remover uma curtida ou um
+        comentário), o XP e as Moedas daquela ação podem ser revertidos. Tudo fica registrado como
+        “Revertido” no Extrato do seu <a routerLink="/profile">perfil</a>.
+      </p>
+    </section>
+
+    <section class="section" data-testid="section-sequencia">
+      <h2>Sequência</h2>
+      <p>
+        A sequência conta os dias seguidos em que você leu pelo menos uma matéria. Os dias seguem o fuso
+        de Brasília, e a virada acontece à meia-noite.
+      </p>
+      <p>
+        Há 1 dia de tolerância: se você ainda não leu hoje, mas leu ontem, sua sequência segue ativa até
+        o fim de hoje. Acompanhe em <a routerLink="/frequencia">Frequência</a>.
+      </p>
+    </section>
+
+    <section class="section" data-testid="section-qr">
+      <h2>QR check-in</h2>
+      <p>
+        Em eventos da <a routerLink="/experiencias">Agenda</a>, escaneie o QR code para fazer check-in e
+        ganhar XP e Moedas. Cada QR code conta uma vez por dia.
+      </p>
+    </section>
+  </main>
+
+  <app-legal-footer />
+</div>

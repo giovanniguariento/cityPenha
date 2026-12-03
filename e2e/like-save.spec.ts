@@ -42,8 +42,15 @@ test.describe('like + save favorites', () => {
     await expect(page.getByText('Obrigado pelo feedback!')).toBeVisible();
 
     await page.goto('/favorites');
-    await expect(page.getByText('Salvos')).toBeVisible({ timeout: 15_000 });
-    await page.locator('.card', { hasText: 'Salvos' }).click();
+    await expect(page.getByRole('heading', { name: 'Biblioteca' })).toBeVisible({
+      timeout: 15_000,
+    });
+    // Avoid getByText('Salvos'): nav + guest CTA + folder card all match substrings.
+    const salvosCard = page.locator('.card', {
+      has: page.locator('.card-title', { hasText: /^Salvos$/ }),
+    });
+    await expect(salvosCard).toBeVisible({ timeout: 15_000 });
+    await salvosCard.click();
     await expect(page.getByText(E2E_POST.title)).toBeVisible({ timeout: 15_000 });
   });
 });

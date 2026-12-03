@@ -9,16 +9,16 @@
       </span>
       <span class="back-label">Início</span>
     </a>
+    <a routerLink="/como-funciona" class="help-link" data-testid="como-funciona-link">Como funciona</a>
   </header>
 
   <main class="content">
     <p class="intro">
-      Complete as quatro missões e desbloqueie nossa insígnia de
-      <strong class="badge-name">{{ badgeName }}</strong>
+      {{ introText() }}
     </p>
 
     @if (loading()) {
-    <p class="loading">Carregando missões...</p>
+    <p class="loading">Carregando missões…</p>
     } @else if (error()) {
     <p class="error">{{ error() }}</p>
     } @else if (missions().length === 0) {
@@ -29,14 +29,10 @@
       <li>
         <a [routerLink]="mission.route" class="mission-item" [class.completed]="mission.completed">
           <span class="mission-icon" [attr.data-icon]="mission.icon">
+            @if (mission.iconUrl) {
+            <img class="mission-icon__img" [src]="mission.iconUrl" [alt]="" />
+            } @else {
             @switch (mission.icon) {
-            @case ('article') {
-            <svg width="20" height="18" viewBox="0 0 20 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M18 2V16H2V2H18ZM18 0H2C0.89 0 0 0.89 0 2V16C0 17.11 0.89 18 2 18H18C19.11 18 20 17.11 20 16V2C20 0.89 19.11 0 18 0ZM16 12H4V14H16V12ZM8 4H4V10H8V4ZM10 6H16V4H10V6ZM16 8H10V10H16V8Z"
-                fill="#626262" />
-            </svg>
-            }
             @case ('globe') {
             <img src="assets/lightningBolt.svg" alt="" width="24" height="24" />
             }
@@ -45,11 +41,11 @@
               <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
             </svg>
             }
-            @case ('profile') {
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
+            @case ('qr') {
+            <span class="material-icons" aria-hidden="true">qr_code_scanner</span>
+            }
+            @case ('experience') {
+            <span class="material-icons" aria-hidden="true">event</span>
             }
             @default {
             <svg width="20" height="18" viewBox="0 0 20 18" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -59,10 +55,34 @@
             </svg>
             }
             }
+            }
           </span>
           <div class="mission-text">
             <span class="mission-title">{{ mission.title }}</span>
+            @if (mission.category) {
+            <span class="mission-category">{{ mission.category }}</span>
+            }
+            @if (mission.description) {
             <span class="mission-desc">{{ mission.description }}</span>
+            }
+            <div class="mission-meta">
+              <span class="mission-count">{{ mission.progress }}/{{ mission.target }}</span>
+              @if (!mission.completed && mission.rewardsLabel) {
+              <span class="mission-rewards">{{ mission.rewardsLabel }}</span>
+              }
+              @if (mission.deadlineChip) {
+              <span class="mission-chip">{{ mission.deadlineChip }}</span>
+              }
+              @if (mission.completedLabel) {
+              <span class="mission-done">{{ mission.completedLabel }}</span>
+              }
+            </div>
+            <div class="mission-bar" aria-hidden="true">
+              <div class="mission-bar__fill" [style.width.%]="mission.completed ? 100 : mission.progressPercent"></div>
+            </div>
+            @if (mission.isReversible && !mission.completed) {
+            <span class="mission-reversible">Reversível se desfazer a ação</span>
+            }
           </div>
           <span class="mission-arrow" [class.checked]="mission.completed" aria-hidden="true">
             @if (mission.completed) {
@@ -82,6 +102,11 @@
       }
     </ul>
     }
+
+    <p class="help-footer">
+      Quer entender melhor? <a routerLink="/como-funciona" data-testid="como-funciona-footer-link">Veja como funciona</a>
+      o XP, as Moedas e as missões.
+    </p>
   </main>
 
   <app-legal-footer [aboveNav]="true" />

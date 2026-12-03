@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '../../shared/services/auth.service';
+import { AuthIntentService } from '../../shared/services/auth-intent.service';
 import { FeedbackService } from '../../shared/services/feedback.service';
 import { SeoService } from '../../shared/services/seo.service';
 import { UserCredential } from '@angular/fire/auth';
@@ -28,7 +29,8 @@ describe('LoginEmailPage', () => {
   let home: jasmine.SpyObj<Pick<HomeService, 'signup'>>;
   let feedback: jasmine.SpyObj<Pick<FeedbackService, 'showError' | 'showComingSoon'>>;
 
-  beforeEach(async () => {
+  async function create(returnUrl?: string): Promise<void> {
+    TestBed.resetTestingModule();
     auth = jasmine.createSpyObj('AuthService', [
       'loginWithEmail',
       'loginWithGoogle',
@@ -41,20 +43,36 @@ describe('LoginEmailPage', () => {
       imports: [LoginEmailPage],
       providers: [
         provideRouter([]),
+        AuthIntentService,
         { provide: AuthService, useValue: auth },
         { provide: HomeService, useValue: home },
         { provide: FeedbackService, useValue: feedback },
         { provide: SeoService, useValue: { setNoIndexPage: jasmine.createSpy('setNoIndexPage') } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}),
+            },
+          },
+        },
       ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
+    spyOn(router, 'navigateByUrl').and.resolveTo(true);
 
     fixture = TestBed.createComponent(LoginEmailPage);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await create();
   });
+
+  afterEach(() => localStorage.removeItem('userId'));
 
   it('rejects invalid submit without calling loginWithEmail', async () => {
     await component.onSubmit();
@@ -77,8 +95,48 @@ describe('LoginEmailPage', () => {
     expect(auth.loginWithEmail).toHaveBeenCalledWith('a@test.com', 'secret12');
     expect(home.signup).toHaveBeenCalledWith(credential);
     expect(localStorage.setItem).toHaveBeenCalledWith('userId', 'user-1');
-    expect(router.navigate).toHaveBeenCalledWith(['/home']);
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/home');
+    expect(router.navigate).not.toHaveBeenCalled();
   }));
+
+  it('email login follows a validated returnUrl instead of /home', async () => {
+    await create('/qr/abc123');
+    component.form.setValue({ email: 'a@test.com', password: 'secret12' });
+    auth.loginWithEmail.and.resolveTo(emailCredential());
+    home.signup.and.returnValue(
+      of({ id: 'user-1', email: 'a@test.com', name: 'Alice' } as PublicUser)
+    );
+
+    await component.onSubmit();
+
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/qr/abc123');
+  });
+
+  it('email login rejects an open-redirect returnUrl and falls back to /home', async () => {
+    await create('//evil.com/steal');
+    component.form.setValue({ email: 'a@test.com', password: 'secret12' });
+    auth.loginWithEmail.and.resolveTo(emailCredential());
+    home.signup.and.returnValue(
+      of({ id: 'user-1', email: 'a@test.com', name: 'Alice' } as PublicUser)
+    );
+
+    await component.onSubmit();
+
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/home');
+  });
+
+  it('google login from the email screen follows the validated returnUrl', async () => {
+    await create('/artigos/cidade/slug');
+    auth.loginWithGoogle.and.resolveTo(emailCredential());
+    home.signup.and.returnValue(
+      of({ id: 'user-1', email: 'a@test.com', name: 'Alice' } as PublicUser)
+    );
+
+    await component.googleLogin();
+
+    expect(auth.loginWithGoogle).toHaveBeenCalledTimes(1);
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/artigos/cidade/slug');
+  });
 
   it('maps Firebase auth failures to feedback errors', fakeAsync(() => {
     component.form.setValue({ email: 'a@test.com', password: 'secret12' });
@@ -106,9 +164,23 @@ describe('LoginEmailPage', () => {
     expect(input.type).toBe('text');
   });
 
-  it('goBack navigates to /login', () => {
+  it('goBack navigates to /login without query params when there is no returnUrl', () => {
     component.goBack();
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: {} });
+  });
+
+  it('goBack preserves a validated returnUrl', async () => {
+    await create('/qr/abc123');
+    component.goBack();
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { returnUrl: '/qr/abc123' },
+    });
+  });
+
+  it('goBack drops an unsafe returnUrl', async () => {
+    await create('https://evil.com');
+    component.goBack();
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: {} });
   });
 
   it('onSocialLogin(apple) shows coming soon', () => {

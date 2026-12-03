@@ -1,0 +1,212 @@
+name: Playwright E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Angular unit suite (Karma + Jasmine). Independent of the backend/DB, so it runs in parallel
+  # with the Playwright job and fails the workflow on its own.
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install frontend deps
+        run: npm ci
+
+      # Karma launches `ChromeHeadless`. ubuntu-latest ships google-chrome; run it through a
+      # wrapper with --no-sandbox because the runner's user namespaces/AppArmor policy can
+      # otherwise abort Chrome with "No usable sandbox".
+      - name: Configure Chrome for Karma (ChromeHeadless)
+        run: |
+          CHROME_REAL="$(command -v google-chrome || command -v google-chrome-stable)"
+          "${CHROME_REAL}" --version
+          printf '#!/usr/bin/env bash\nexec "%s" --no-sandbox --disable-dev-shm-usage "$@"\n' "${CHROME_REAL}" \
+            > "${RUNNER_TEMP}/chrome-karma"
+          chmod +x "${RUNNER_TEMP}/chrome-karma"
+          echo "CHROME_BIN=${RUNNER_TEMP}/chrome-karma" >> "${GITHUB_ENV}"
+
+      - name: Angular unit tests + coverage thresholds (Karma, ChromeHeadless)
+        run: npm run test:unit:ci
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: citypenha_test
+          MYSQL_USER: citypenha
+          MYSQL_PASSWORD: citypenha
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+          --health-start-period=20s
+
+    env:
+      E2E_BACK_DIR: ${{ github.workspace }}/cityPenha-back
+      E2E_FRONT_DIR: ${{ github.workspace }}
+      E2E_SKIP_WEBSERVER: "1"
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIREBASE_PROJECT_ID: citypenha
+      E2E_WP_STUB_PORT: "4010"
+      ENV_API_WORDPRESS: http://127.0.0.1:4010/wp-json/wp/v2
+      ENV_API_WORDPRESS_ADMIN_USER: e2e-admin
+      ENV_API_WORDPRESS_ADMIN_PASSWORD: e2e-password
+      WORDPRESS_CREDENTIALS_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      VIEW_VISITOR_SALT: e2e-visitor-salt
+      XP_PER_READ: "10"
+      ADMIN_FIREBASE_UIDS: e2e-admin-1
+      WRITE_RATE_LIMIT_MAX: "10000"
+      SIGNUP_RATE_LIMIT_MAX: "10000"
+      VIEW_RATE_LIMIT_PER_IP: "10000"
+      LOG_LEVEL: silent
+      DEFAULT_PROFILE_AVATAR_URL: https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y&s=200
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: "3306"
+      DATABASE_USER: citypenha
+      DATABASE_PASSWORD: citypenha
+      DATABASE_NAME: citypenha_test
+      DATABASE_URL: mysql://citypenha:citypenha@127.0.0.1:3306/citypenha_test
+      PORT: "3000"
+
+    steps:
+      - name: Checkout frontend
+        uses: actions/checkout@v4
+
+      - name: Checkout backend
+        uses: actions/checkout@v4
+        with:
+          repository: giovanniguariento/cityPenha-back
+          path: cityPenha-back
+          token: ${{ secrets.E2E_BACK_CHECKOUT_TOKEN || github.token }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install frontend deps
+        run: npm ci
+
+      - name: Install backend deps
+        working-directory: cityPenha-back
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Apply Prisma migrations
+        working-directory: cityPenha-back
+        run: npx prisma migrate deploy
+
+      - name: Start Auth Emulator
+        run: |
+          mkdir -p e2e/.run
+          (cd e2e && npx firebase emulators:start --only auth --project citypenha --config firebase.json) \
+            >e2e/.run/auth-emulator.log 2>&1 &
+          echo $! > e2e/.run/auth-emulator.pid
+
+      - name: Start WordPress stub
+        run: |
+          node e2e/stubs/wordpress-stub.mjs >e2e/.run/wp-stub.log 2>&1 &
+          echo $! > e2e/.run/wp-stub.pid
+
+      - name: Wait for Auth + WP stub
+        run: |
+          for i in $(seq 1 60); do
+            auth_code="$(curl -s -o /dev/null -w '%{http_code}' "http://${FIREBASE_AUTH_EMULATOR_HOST}/" || true)"
+            if [[ -n "${auth_code}" && "${auth_code}" != "000" ]] \
+              && curl -sf "${ENV_API_WORDPRESS}/categories" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Auth/WP stub failed" >&2
+          tail -n 50 e2e/.run/auth-emulator.log e2e/.run/wp-stub.log >&2 || true
+          exit 1
+
+      - name: E2E prepare (DB + Auth users)
+        working-directory: cityPenha-back
+        run: npx tsx scripts/e2e-prepare.ts
+
+      - name: Start backend API
+        working-directory: cityPenha-back
+        run: |
+          npx tsx src/server.ts >../e2e/.run/api.log 2>&1 &
+          echo $! > ../e2e/.run/api.pid
+
+      - name: Wait for API
+        run: |
+          for i in $(seq 1 60); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000/home" || true)"
+            if [[ -n "${code}" && "${code}" != "000" ]]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API failed" >&2
+          tail -n 80 e2e/.run/api.log >&2 || true
+          exit 1
+
+      - name: Start Angular (e2e config)
+        run: |
+          npx ng serve --configuration=e2e --host 127.0.0.1 --port 4200 \
+            >e2e/.run/front.log 2>&1 &
+          echo $! > e2e/.run/front.pid
+          for i in $(seq 1 90); do
+            if curl -sf "http://127.0.0.1:4200" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Frontend failed" >&2
+          tail -n 80 e2e/.run/front.log >&2 || true
+          exit 1
+
+      - name: Build + start SSR
+        run: |
+          npm run build:e2e
+          API_URL=http://127.0.0.1:3000 PORT=4000 node dist/citypenha/server/server.mjs \
+            >e2e/.run/ssr.log 2>&1 &
+          echo $! > e2e/.run/ssr.pid
+          for i in $(seq 1 60); do
+            if curl -sf "http://127.0.0.1:4000/home" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "SSR failed" >&2
+          tail -n 80 e2e/.run/ssr.log >&2 || true
+          exit 1
+
+      - name: Run Playwright
+        run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4200
+          E2E_SSR_BASE_URL: http://127.0.0.1:4000
+          E2E_API_URL: http://127.0.0.1:3000
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

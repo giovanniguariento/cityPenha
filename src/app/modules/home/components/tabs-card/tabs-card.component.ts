@@ -21,7 +21,7 @@ import { Post } from '../../../../shared/interface/home.interface';
 import { DecodeHtmlEntitiesPipe } from '../../../../shared/pipes/decode-html-entities.pipe';
 import { LoginRequiredDialogComponent } from '../../../../shared/components/login-required-dialog/login-required-dialog.component';
 import { FeedbackService } from '../../../../shared/services/feedback.service';
-import { MissionFeedbackService } from '../../../../shared/services/mission-feedback.service';
+import { CelebrationService } from '../../../../shared/services/celebration.service';
 import { apiErrorMessage } from '../../../../shared/utils/api-error-message';
 import { Destroyable } from '../../../../shared/utils/destroyable';
 import { HomeService } from '../../services/home.service';
@@ -47,7 +47,7 @@ export class TabsCardComponent extends Destroyable implements OnChanges {
   private readonly dialog = inject(MatDialog);
   private readonly homeService = inject(HomeService);
   private readonly feedback = inject(FeedbackService);
-  private readonly missionFeedback = inject(MissionFeedbackService);
+  private readonly celebration = inject(CelebrationService);
 
   readonly menuOpen = signal(false);
   readonly bookmarked = signal(false);
@@ -140,7 +140,12 @@ export class TabsCardComponent extends Destroyable implements OnChanges {
           this.feedback.showSuccess(
             willBookmark ? 'Artigo salvo na sua biblioteca.' : 'Artigo removido dos salvos.'
           );
-          this.missionFeedback.handleMissionsUpdate(res.missions, res.rewards);
+          this.celebration.celebrateWrite({
+            missions: res.missions,
+            rewards: res.rewards,
+            level: res.level,
+            user: res.user,
+          });
         },
         error: (err: unknown) => {
           this.savePending.set(false);
@@ -150,11 +155,11 @@ export class TabsCardComponent extends Destroyable implements OnChanges {
       });
   }
 
-  onComingSoon(event: Event, _featureLabel: string): void {
+  onComingSoon(event: Event, featureLabel: string): void {
     event.preventDefault();
     event.stopPropagation();
     this.closeMenu();
-    this.feedback.showComingSoon();
+    this.feedback.showComingSoon(featureLabel || undefined);
   }
 
   /** Salvo na pasta "Salvos" quando `savedFolderIds` inclui a pasta default_saved. */
@@ -186,9 +191,8 @@ export class TabsCardComponent extends Destroyable implements OnChanges {
     this.dialogOpen = true;
     const dialogRef = this.dialog.open(LoginRequiredDialogComponent, {
       data: {
-        postId: this.card.id,
-        points: 10,
-        actionLabel: 'salvar esta notícia',
+        action: 'save',
+        pendingAction: { type: 'save', postId: this.card.id },
       },
     });
     dialogRef.afterClosed().pipe(takeUntil(this.destroy$)).subscribe(() => {

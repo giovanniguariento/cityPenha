@@ -27,6 +27,12 @@ export interface ExperienceDetail extends ExperienceListItem {
   tags: string[];
   liked?: boolean;
   shared?: boolean;
+  /** True when the experience has at least one active linked QR code. */
+  hasActiveQrCode?: boolean;
+  /** Highest coin reward among active linked QRs. */
+  activeQrCoinReward?: number;
+  /** Authenticated viewer already checked in today (Brazil day); false for guests. */
+  checkedInToday?: boolean;
 }
 
 export type ExperienceStatus = 'draft' | 'published' | 'archived';

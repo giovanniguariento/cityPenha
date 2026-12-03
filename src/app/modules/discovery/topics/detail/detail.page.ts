@@ -77,7 +77,7 @@ export class DiscoveryTopicDetailPage extends Destroyable {
   follow(event: Event): void {
     event.preventDefault();
     event.stopPropagation();
-    this.feedback.showComingSoon();
+    this.feedback.showComingSoon('Seguir tópico');
   }
 
   private resolveTopicImage(topic: DiscoveryTopic): string {

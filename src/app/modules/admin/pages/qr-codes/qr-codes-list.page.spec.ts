@@ -168,4 +168,59 @@ describe('AdminQrCodesListPage', () => {
     expect(byLabel('Excluir').disabled).toBeTrue();
     expect(byLabel('Editar').disabled).toBeFalse();
   });
+
+  it('Ver opens a flyer preview composed with the QR deeplink', async () => {
+    const composed = {
+      dataUrl: 'data:image/png;base64,flyerpreview',
+      width: 864,
+      height: 1152,
+      qrRect: { x: 174, y: 170, width: 517, height: 517 },
+    };
+    const composeSpy = spyOn(component, 'composeFlyerFn').and.resolveTo(composed);
+
+    openMenu(0);
+    clickItem('Ver');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(composeSpy).toHaveBeenCalledWith(jasmine.stringMatching(/\/qr\/abc123$/));
+    expect(component.previewDataUrl()).toBe(composed.dataUrl);
+    const img = root.querySelector<HTMLImageElement>('.qr-preview__flyer');
+    expect(img?.getAttribute('src')).toBe(composed.dataUrl);
+    expect(img?.getAttribute('alt')).toBe('Cartaz com QR Code');
+  });
+
+  it('Baixar downloads the composed flyer PNG (not a bare QR)', async () => {
+    const composed = {
+      dataUrl: 'data:image/png;base64,flyerdownload',
+      width: 864,
+      height: 1152,
+      qrRect: { x: 174, y: 170, width: 517, height: 517 },
+    };
+    const composeSpy = spyOn(component, 'composeFlyerFn').and.resolveTo(composed);
+
+    const clickSpy = jasmine.createSpy('anchorClick');
+    const realCreate = document.createElement.bind(document);
+    spyOn(document, 'createElement').and.callFake(((tagName: string, options?: ElementCreationOptions) => {
+      const el = realCreate(tagName, options);
+      if (tagName.toLowerCase() === 'a') {
+        spyOn(el as HTMLAnchorElement, 'click').and.callFake(clickSpy);
+      }
+      return el;
+    }) as typeof document.createElement);
+
+    openMenu(0);
+    clickItem('Baixar');
+    await fixture.whenStable();
+
+    expect(composeSpy).toHaveBeenCalledWith(jasmine.stringMatching(/\/qr\/abc123$/));
+    expect(clickSpy).toHaveBeenCalled();
+    const created = (document.createElement as jasmine.Spy).calls
+      .all()
+      .map((c) => c.returnValue as HTMLElement)
+      .find((el) => el.tagName === 'A') as HTMLAnchorElement;
+    expect(created.href).toContain('data:image/png;base64,flyerdownload');
+    expect(created.download).toMatch(/^qr-flyer-check-in/);
+    expect(feedback.showSuccess).toHaveBeenCalledWith('Download iniciado');
+  });
 });

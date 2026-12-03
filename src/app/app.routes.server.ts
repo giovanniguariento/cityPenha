@@ -9,6 +9,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'artigos/:categorySlug/:slug', renderMode: RenderMode.Server },
   { path: 'frequencia', renderMode: RenderMode.Server },
   { path: 'missions', renderMode: RenderMode.Server },
+  { path: 'como-funciona', renderMode: RenderMode.Server },
   { path: 'politica-de-privacidade', renderMode: RenderMode.Server },
   { path: 'termos-de-uso', renderMode: RenderMode.Server },
   { path: 'sobre-nos', renderMode: RenderMode.Server },
