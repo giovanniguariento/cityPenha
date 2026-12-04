@@ -67,7 +67,7 @@ export class RewardCelebrationDialogComponent {
 
   async share(): Promise<void> {
     const text = this.shareText;
-    const url = typeof window !== 'undefined' ? window.location.origin : 'https://citypenha.com.br';
+    const url = typeof window !== 'undefined' ? window.location.origin : 'https://citypenhadigital.com.br';
     const payload: ShareData = { title: 'CityPenha', text, url };
 
     try {

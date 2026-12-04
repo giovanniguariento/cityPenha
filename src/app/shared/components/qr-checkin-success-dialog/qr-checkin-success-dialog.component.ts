@@ -63,7 +63,7 @@ export class QrCheckinSuccessDialogComponent {
 
   async share(): Promise<void> {
     const text = this.shareText;
-    const url = typeof window !== 'undefined' ? window.location.origin : 'https://citypenha.com.br';
+    const url = typeof window !== 'undefined' ? window.location.origin : 'https://citypenhadigital.com.br';
     try {
       if (typeof navigator !== 'undefined' && navigator.share) {
         await navigator.share({ title: 'CityPenha', text, url });

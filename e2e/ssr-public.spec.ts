@@ -34,6 +34,15 @@ test.describe('SSR public smoke', () => {
     expect(html.length).toBeGreaterThan(200);
     expect(html).toMatch(/privacidade|privacy|CityPenha/i);
   });
+
+  test('como-funciona, experiencias and qr deep links return HTTP 200', async ({ request }) => {
+    for (const path of ['/como-funciona', '/experiencias', '/qr/e2e-preview-code']) {
+      const res = await request.get(path);
+      expect(res.status(), path).toBe(200);
+      const html = await res.text();
+      expect(html.length, path).toBeGreaterThan(100);
+    }
+  });
 });
 
 function escapeRegExp(value: string): string {

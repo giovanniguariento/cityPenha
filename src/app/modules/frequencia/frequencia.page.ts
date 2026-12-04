@@ -199,9 +199,11 @@ export class FrequenciaPage implements OnInit {
       .subscribe((firebaseUser) => {
         if (!firebaseUser) {
           this.loading.set(false);
-          this.dialog.open(LoginRequiredDialogComponent, {
-            data: { action: 'frequency', noRedirect: true },
-          }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+          if (isPlatformBrowser(this.platformId)) {
+            this.dialog.open(LoginRequiredDialogComponent, {
+              data: { action: 'frequency', noRedirect: true },
+            }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+          }
           return;
         }
 

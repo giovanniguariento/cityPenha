@@ -48,8 +48,16 @@ const KNOWN_EXACT_PATHS = new Set([
   '/discovery',
   '/discovery/topics',
   '/discovery/search',
+  '/experiencias',
   '/frequencia',
   '/missions',
+  '/como-funciona',
+  '/criar-experiencia',
+  '/minhas-experiencias',
+  '/criar-qr-code',
+  '/meus-qr-codes',
+  '/criar-postagem',
+  '/minhas-postagens',
   '/politica-de-privacidade',
   '/termos-de-uso',
   '/sobre-nos',
@@ -64,7 +72,17 @@ const KNOWN_EXACT_PATHS = new Set([
   '/admin',
 ]);
 
-const KNOWN_PREFIXES = ['/artigos/', '/discovery/topics/', '/favorites/', '/admin/'];
+const KNOWN_PREFIXES = [
+  '/artigos/',
+  '/discovery/topics/',
+  '/experiencias/',
+  '/qr/',
+  '/minhas-experiencias/',
+  '/meus-qr-codes/',
+  '/minhas-postagens/',
+  '/favorites/',
+  '/admin/',
+];
 
 function isKnownRoute(pathname: string): boolean {
   if (KNOWN_EXACT_PATHS.has(pathname)) {
